@@ -3,8 +3,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 // Callback-style scrypt wrapped in a Promise, with explicit types (no casts).
 function scryptKey(pw: string, salt: Buffer): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    scrypt(pw, salt, 64, (err, key) => (err ? reject(err) : resolve(key)));
-  });
+    scrypt(pw, salt as unknown as Uint8Array, 64, (err, key) => (err ? reject(err) : resolve(key)));  });
 }
 
 export async function hashPassword(pw: string): Promise<string> {
