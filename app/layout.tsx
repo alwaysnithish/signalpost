@@ -10,7 +10,7 @@ import Footer from '@/components/Footer';
 import Reveal from '@/components/Reveal';
 import { getUser } from '@/lib/auth';
 import { q } from '@/lib/db';
-
+export const dynamic = 'force-dynamic';
 export const metadata = { ...(config.siteUrl ? { metadataBase: new URL(config.siteUrl) } : {}), title: { default: config.brand, template: `%s | ${config.brand}` } };
 
 // Runs before paint: applies the saved (or device) theme, and marks that JavaScript is running.
