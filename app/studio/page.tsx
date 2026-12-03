@@ -18,8 +18,8 @@ const COLS = ['draft', 'review', 'approved', 'scheduled', 'published'];
 const IST = (d: string) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST';
 
 // Admins hold every role, so they see every role's tab.
-const has = (u: SessionUser, r: string) => u.roles.includes(r) || u.roles.includes('admin');
-
+import type { Role } from '@/lib/policy';
+const has = (u: SessionUser, r: Role) => u.roles.includes(r) || u.roles.includes('admin');
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return <section className="glass rounded-3xl p-5"><h2 className="gh !p-0 mb-3">{title}</h2>{children}</section>;
 }
