@@ -8,16 +8,19 @@ import { putEvidence } from '@/lib/storage';
 export const runtime = 'nodejs';
 const MAX = 10 * 1024 * 1024;
 
-// Compare the first bytes of the file with a known signature. Plain byte checks avoid Buffer type conflicts.
-const startsWith = (b: Uint8Array, sig: number[], at = 0) => sig.every((v, i) => b[at + i] === v);
-const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...Array.from(b.slice(from, to)));
+type Bytes = ArrayLike<number>;
+const at = (b: Bytes, i: number) => (i < b.length ? b[i] : -1);
+const hasBytes = (b: Bytes, sig: number[], from = 0) => sig.every((v, i) => at(b, from + i) === v);
+const text = (b: Bytes, from: number, to: number) => {
+  let s = '';
+  for (let i = from; i < to && i < b.length; i++) s += String.fromCharCode(b[i]);
+  return s;
+};
 
-function sniff(b: Uint8Array): { mime: string; ext: string } | null {
-  if (startsWith(b, [0xff, 0xd8, 0xff])) return { mime: 'image/jpeg', ext: 'jpg' };
-  if (startsWith(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { mime: 'image/png', ext: 'png' };
-  if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 12) === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
-  if (ascii(b, 4, 8) === 'ftyp') return { mime: 'video/mp4', ext: 'mp4' };
-  if (startsWith(b, [0x1a, 0x45, 0xdf, 0xa3])) return { mime: 'video/webm', ext: 'webm' };
+function sniff(b: Bytes): { mime: string; ext: string } | null {
+  if (text(b, 0, 4) === '%PDF') return { mime: 'application/pdf', ext: 'pdf' };
+  if (hasBytes(b, [0xff, 0xd8, 0xff])) return { mime: 'image/jpeg', ext: 'jpg' };
+  if (hasBytes(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { mime: 'image/png', ext: 'png' };
   return null;
 }
 // Evidence is private: it is stored outside the public media folder and only admins can download it.
