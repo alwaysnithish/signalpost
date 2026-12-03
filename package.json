@@ -1,0 +1,40 @@
+{
+  "name": "signalpost",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm run test",
+    "db:migrate": "node scripts/db.mjs migrate",
+    "db:seed": "node scripts/db.mjs seed",
+    "db:size": "node scripts/db.mjs size",
+    "db:grant": "node scripts/db.mjs grant",
+    "db:cleanup": "node scripts/db.mjs cleanup"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "0.10.4",
+    "next": "14.2.15",
+    "nodemailer": "6.9.16",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "sanitize-html": "2.13.1",
+    "sharp": "0.33.5"
+  },
+  "devDependencies": {
+    "@types/node": "20.14.0",
+    "@types/nodemailer": "6.4.16",
+    "@types/pg": "8.11.10",
+    "@types/react": "18.3.11",
+    "@types/sanitize-html": "2.13.0",
+    "autoprefixer": "10.4.20",
+    "pg": "8.13.0",
+    "postcss": "8.4.47",
+    "tailwindcss": "3.4.13",
+    "typescript": "5.6.3",
+    "vitest": "2.1.3"
+  }
+}
