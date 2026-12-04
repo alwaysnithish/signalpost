@@ -1,13 +1,26 @@
 @tailwind base; @tailwind components; @tailwind utilities;
 
 :root {
-  --bg:#e4edff; --tx:#070b18; --t2:#1a2440; --mu:#3d4a6b; --ln:rgba(20,40,110,.13);
-  --sf:rgba(29,78,216,.12); --cd:rgba(255,255,255,.92); --gl:rgba(255,255,255,.84);
-  --bl:#1d4ed8; --b1:rgba(59,130,246,.46); --b2:rgba(147,197,253,.55); --ok:#0b7a4b; --wr:#b45309; --er:#b91c1c;
-  color-scheme: light;
-  
-  --font-display: "Fraunces", "Noto Sans Telugu", Georgia, serif;
+  --bg: #f4f6fc;
+  --tx: #0a1026;
+  --t2: #3a4560;
+  --mu: #68728c;
+  --ln: rgba(20,40,110,.13);
 
+  --sf: rgba(47,80,230,.09);
+  --cd: rgba(255,255,255,.82);
+  --gl: rgba(255,255,255,.68);
+
+  --bl: #2f50e6;
+  --b1: rgba(47,80,230,.22);
+  --b2: rgba(120,150,255,.28);
+
+  --ok: #0b7a4b;
+  --wr: #b45309;
+  --er: #b91c1c;
+
+  color-scheme: light;
+  --font-display: "Fraunces", "Noto Sans Telugu", Georgia, serif;
 }
 [data-theme="dark"] {
   --bg: #05070d;
