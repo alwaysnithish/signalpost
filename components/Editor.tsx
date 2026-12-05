@@ -50,9 +50,9 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
       ? figure(align, `<img src="${j.url}" alt="${esc(alt)}" loading="lazy">`, cap)
       : figure(align, `<video controls playsinline preload="metadata" src="${j.url}"></video>`, cap));
   }
-  const field = 'w-full rounded-2xl border border-[var(--line)] px-4 py-2';
+  const field = 'w-full rounded-md border border-[var(--line)] px-4 py-2';
   return (
-    <div role="dialog" aria-modal="true" aria-label={kind} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-3xl p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label={kind} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-lg p-5 shadow-2xl">
       <h2 className="gh !p-0">{kind === 'image' ? 'Insert image' : kind === 'video' ? 'Insert video' : 'Insert embed'}</h2>
       {kind === 'embed'
         ? <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" aria-label="Link" className={field} />
@@ -65,7 +65,7 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
       {kind === 'video' && <p className="text-xs text-[var(--mu)]">MP4 or WebM, up to the site limit. Videos are stored as uploaded.</p>}
       {err && <p role="alert" className="text-sm">{err}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={go} disabled={busy} className="rounded-full bg-brand px-5 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Uploading…' : 'Insert'}</button>
+        <button type="button" onClick={go} disabled={busy} className="rounded-full bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? 'Uploading…' : 'Insert'}</button>
         <button type="button" onClick={onCancel} className="rounded-full border border-[var(--line)] px-5 py-2">Cancel</button>
       </div>
     </div>
@@ -197,13 +197,13 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
   }
 
   const slugMsg = cur.slug ? validateSlug(cur.slug, cats.map((c) => c.slug)) : null;
-  const pill = (on: boolean) => `rounded-full px-3 py-1.5 text-sm font-semibold ${on ? 'bg-[var(--bl)] text-white' : 'text-[var(--mu)] hover:bg-[var(--sf)]'}`;
+  const pill = (on: boolean) => `rounded-full px-3 py-1.5 text-sm font-semibold ${on ? 'bg-[var(--bl)] text-[var(--bg)]' : 'text-[var(--mu)] hover:bg-[var(--sf)]'}`;
   const tool = 'rounded-full px-2.5 py-1 text-sm font-bold hover:bg-[var(--sf)]';
-  const field = 'w-full rounded-2xl border border-[var(--line)] px-4 py-2';
+  const field = 'w-full rounded-md border border-[var(--line)] px-4 py-2';
 
   return (
     <div className="space-y-3">
-      <div className="glass sticky top-[70px] z-10 flex flex-wrap items-center gap-2 rounded-2xl p-2">
+      <div className="glass sticky top-[70px] z-10 flex flex-wrap items-center gap-2 rounded-md p-2">
         <div className="flex gap-1" role="tablist" aria-label="Editing mode">
           <button role="tab" aria-selected={mode === 'write'} className={pill(mode === 'write')} onClick={() => setMode('write')}>Write</button>
           <button role="tab" aria-selected={mode === 'html'} className={pill(mode === 'html')} onClick={() => setMode('html')}>HTML</button>
@@ -218,9 +218,9 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
         </div>
         <span className="ml-auto text-xs text-[var(--mu)]" aria-live="polite">{status}</span>
         <button className={pill(false) + ' border border-[var(--line)]'} onClick={loadRevisions}>History</button>
-        <button className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white" onClick={() => save()}>Save</button>
+        <button className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-[var(--bg)]" onClick={() => save()}>Save</button>
       </div>
-      <div className="glass flex flex-wrap items-center gap-3 rounded-2xl p-3">
+      <div className="glass flex flex-wrap items-center gap-3 rounded-md p-3">
         <span className="text-sm font-semibold">Cover image</span>
         {s.cover
           ? <img src={`/media/${s.cover}?w=800`} alt="" className="h-16 w-24 rounded-xl object-cover" />
@@ -240,7 +240,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
         </label>
         {s.cover && <button type="button" className="text-sm text-[var(--er)] underline" onClick={() => { setS((p) => ({ ...p, cover: null })); setDirty(true); }}>Remove</button>}
       </div>
-      <div className="glass grid gap-2 rounded-2xl p-3 sm:grid-cols-2">
+      <div className="glass grid gap-2 rounded-md p-3 sm:grid-cols-2">
         <label className="text-sm font-semibold">Category
           <select value={s.category} onChange={(e) => { setS((p) => ({ ...p, category: e.target.value })); setDirty(true); }} className={field}>
             <option value="">Choose…</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
@@ -251,7 +251,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
           </select></label>
       </div>
 
-      <article className="glass mx-auto rounded-3xl p-5 md:p-8" style={{ maxWidth: mode === 'preview' && device === 'mobile' ? 420 : 760 }}>
+      <article className="glass mx-auto rounded-lg p-5 md:p-8" style={{ maxWidth: mode === 'preview' && device === 'mobile' ? 420 : 760 }}>
         {mode !== 'preview' && (
           <>
             <input value={cur.title} onChange={(e) => update({ title: e.target.value, ...(cur.slug ? {} : {}) })} maxLength={200} lang={lang}
@@ -298,7 +298,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
 
         {mode === 'html' && (
           <textarea value={cur.body} onChange={(e) => update({ body: e.target.value })} aria-label="HTML source" spellCheck={false}
-            className="min-h-[420px] w-full rounded-2xl border border-[var(--line)] p-4 font-mono text-sm" />
+            className="min-h-[420px] w-full rounded-md border border-[var(--line)] p-4 font-mono text-sm" />
         )}
 
         {mode === 'preview' && (
@@ -328,11 +328,11 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
       {dlg && <MediaDialog kind={dlg.kind} onDone={insertHtml} onCancel={() => setDlg(null)} />}
 
       {revs && (
-        <section className="glass mx-auto max-w-[760px] space-y-2 rounded-3xl p-5" aria-label="History">
+        <section className="glass mx-auto max-w-[760px] space-y-2 rounded-lg p-5" aria-label="History">
           <div className="flex items-center justify-between"><h2 className="gh !p-0">Earlier versions</h2><button className="text-sm text-[var(--bl)] underline" onClick={() => setRevs(null)}>Close</button></div>
           {revs.length === 0 && <p className="text-sm text-[var(--mu)]">No earlier versions yet. Versions are kept about once a minute while you edit.</p>}
           {revs.map((r) => (
-            <div key={r.id} className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--line)] p-3 text-sm">
+            <div key={r.id} className="flex items-center justify-between gap-2 rounded-md border border-[var(--line)] p-3 text-sm">
               <span>{r.title || 'Untitled'} <span className="text-[var(--mu)]">· {new Date(r.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</span></span>
               <button className="rounded-full border border-[var(--line)] px-3 py-1 font-semibold hover:bg-[var(--sf)]" onClick={() => restore(r.id)}>Restore</button>
             </div>

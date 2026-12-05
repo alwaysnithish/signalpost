@@ -14,7 +14,7 @@ export default function DeleteStory({ id }: { id: string }) {
   }
   return (
     <span className="inline-flex items-center gap-2">
-      <button type="button" onClick={del} disabled={busy} className="rounded-full border border-[var(--er)] px-4 py-1.5 text-sm font-semibold text-[var(--er)] disabled:opacity-50">Delete draft</button>
+      <button type="button" onClick={del} disabled={busy} className="rounded-md border border-[var(--er)] px-4 py-1.5 text-sm font-semibold text-[var(--er)] disabled:opacity-50">Delete draft</button>
       {err && <span role="alert" className="text-sm">{err}</span>}
     </span>
   );

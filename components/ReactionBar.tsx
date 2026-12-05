@@ -33,7 +33,7 @@ export default function ReactionBar({ articleId }: { articleId: string }) {
   }
   const btn = (on: boolean) => `inline-flex items-center gap-2 rounded-full px-3 py-2 text-sm transition active:scale-95 hover:bg-[var(--soft)] ${on ? 'bg-[var(--soft)] font-bold text-brand' : 'text-[var(--muted)]'}`;
   return (
-    <div className="glass rounded-3xl p-3" aria-busy={!s}>
+    <div className="glass rounded-lg p-3" aria-busy={!s}>
       <div className="flex flex-wrap gap-1">
         {KINDS.map(([k, label, d]) => (
           <button key={k} onClick={() => send(k)} aria-pressed={s?.mine === k} className={btn(s?.mine === k)}><Icon d={d} />{label} {s?.counts[k] ?? ''}</button>

@@ -45,7 +45,7 @@ export default function LiveFeed({ eventId, initial, status, score }: { eventId:
   const teams = Object.values(sc).filter((x): x is { name: string; score: string } => !!x && !!x.name);
   return (
     <div className="space-y-3">
-      <div className="glass rounded-3xl p-5">
+      <div className="glass rounded-lg p-5">
         <div className="flex items-center justify-between gap-2">
           <span className="chip">{st === 'ended' ? 'Ended' : st === 'live' ? 'Live' : 'Upcoming'}</span>
           <span className="text-xs text-[var(--mu)]">{mode === 'push' ? 'Live connection' : 'Updating every few seconds'}</span>
@@ -54,7 +54,7 @@ export default function LiveFeed({ eventId, initial, status, score }: { eventId:
           {teams.map((t) => <div key={t.name}><p className="text-sm text-[var(--mu)]">{t.name}</p><p className="text-3xl font-extrabold">{t.score}</p></div>)}
         </div>
       </div>
-      <section className="glass rounded-3xl p-4" aria-live="polite" aria-label="Updates">
+      <section className="glass rounded-lg p-4" aria-live="polite" aria-label="Updates">
         <h2 className="gh">Updates</h2>
         {items.length === 0 && <p className="px-2 py-2 text-[var(--mu)]">No updates yet.</p>}
         <ul>{items.map((u) => <li key={u.id} className="border-b border-[var(--line)] px-2 py-2"><span className="text-sm text-[var(--mu)]">{new Date(u.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST</span> {u.body}</li>)}</ul>

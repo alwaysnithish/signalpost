@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { q } from '@/lib/db';
 import { articlePath, type Lang } from '@/lib/config';
 
@@ -17,15 +18,15 @@ export default async function Digest({ searchParams }: { searchParams: { l?: str
   items.forEach((i) => groups.set(i.category, [...(groups.get(i.category) ?? []), i]));
   return (
     <div className="space-y-3" lang={lang}>
-      <div className="glass rounded-3xl p-5">
+      <div className="glass rounded-lg p-5">
         <p className="tp">{lang === 'te' ? 'డైలీ డైజెస్ట్' : 'Daily Digest'}</p>
         <h1 className="my-1 text-2xl font-extrabold">{d ? new Date(d.digest_date + 'T00:00:00').toLocaleDateString(lang === 'te' ? 'te-IN' : 'en-IN', { dateStyle: 'full' }) : lang === 'te' ? 'ఇంకా డైజెస్ట్ లేదు' : 'No digest yet'}</h1>
-        <p className="flex gap-3 text-sm"><a className="text-brand underline" href="?l=en">English</a><a className="text-brand underline" href="?l=te" lang="te">తెలుగు</a></p>
+        <p className="flex gap-3 text-sm"><Link className="text-brand underline" href="?l=en">English</Link><Link className="text-brand underline" href="?l=te" lang="te">తెలుగు</Link></p>
       </div>
-      {!d && <p className="glass rounded-2xl p-4">The first digest appears after the evening edition is built.</p>}
+      {!d && <p className="glass rounded-md p-4">The first digest appears after the evening edition is built.</p>}
       {[...groups].map(([cat, list]) => (
         <section key={cat} className="fc"><h2 className="gh">{cat}</h2>
-          {list.map((i) => <a key={i.slug} href={articlePath(i.lang, i.slug)} className="rl text-base">{i.title}</a>)}
+          {list.map((i) => <Link key={i.slug} href={articlePath(i.lang, i.slug)} className="rl text-base">{i.title}</Link>)}
         </section>
       ))}
     </div>

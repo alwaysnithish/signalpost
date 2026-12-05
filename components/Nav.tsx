@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -39,10 +40,10 @@ export function LeftPanel({ unread = 0, roles = [] }: { unread?: number; roles?:
         <div key={g}>
           <div className="gh">{g}</div>
           {keys.map((k) => (
-            <a key={k} href={ITEMS[k].href} aria-current={here(p, ITEMS[k].href) ? 'page' : undefined} className="rl">
+            <Link key={k} href={ITEMS[k].href} aria-current={here(p, ITEMS[k].href) ? 'page' : undefined} className="rl">
               <span className="ic">{ITEMS[k].icon}</span>{ITEMS[k].label}
-              {k === 'notifications' && unread > 0 && <b className="ml-auto rounded-full bg-[var(--bl)] px-2 text-xs text-white" aria-label={`${unread} unread`}>{unread}</b>}
-            </a>
+              {k === 'notifications' && unread > 0 && <b className="ml-auto rounded-md bg-[var(--bl)] px-2 text-xs text-[var(--bg)]" aria-label={`${unread} unread`}>{unread}</b>}
+            </Link>
           ))}
         </div>
       ))}
@@ -55,15 +56,15 @@ export function BottomNav() {
   const [unread, setUnread] = useState(0);
   useEffect(() => { fetch('/api/notifications/unread', { cache: 'no-store' }).then((r) => r.json()).then((j) => setUnread(j.unread ?? 0)).catch(() => {}); }, [p]);
   return (
-    <nav aria-label="Main" className="glass fixed bottom-3 left-1/2 z-20 w-[min(94vw,460px)] -translate-x-1/2 rounded-full p-1 lg:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--line)] bg-[var(--card)] lg:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <ul className="flex">
         {MOBILE.map((k) => (
           <li key={k} className="flex-1">
-            <a href={ITEMS[k].href} aria-current={here(p, ITEMS[k].href) ? 'page' : undefined}
-              className={`relative flex flex-col items-center gap-0.5 rounded-full py-2 text-xs ${here(p, ITEMS[k].href) ? 'bg-[var(--soft)] font-semibold text-brand' : 'text-[var(--muted)]'}`}>
+            <Link href={ITEMS[k].href} aria-current={here(p, ITEMS[k].href) ? 'page' : undefined}
+              className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${here(p, ITEMS[k].href) ? 'text-brand' : 'text-[var(--muted)]'}`}>
               {ITEMS[k].icon}{ITEMS[k].label}
-              {k === 'notifications' && unread > 0 && <b className="absolute right-3 top-1 rounded-full bg-[var(--bl)] px-1.5 text-[10px] text-white">{unread}</b>}
-            </a>
+              {k === 'notifications' && unread > 0 && <b className="absolute right-3 top-1 rounded-md bg-[var(--bl)] px-1.5 text-[10px] text-[var(--bg)]">{unread}</b>}
+            </Link>
           </li>
         ))}
       </ul>
@@ -81,7 +82,7 @@ export function ThemeToggle() {
     setTheme(next);
   }
   return (
-    <button onClick={toggle} aria-label={theme === 'dark' ? 'Switch to white mode' : 'Switch to dark mode'} className="grid h-10 w-10 place-items-center rounded-full hover:bg-[var(--soft)]">
+    <button onClick={toggle} aria-label={theme === 'dark' ? 'Switch to white mode' : 'Switch to dark mode'} className="grid h-10 w-10 place-items-center rounded-md hover:bg-[var(--soft)]">
       {icon(theme === 'dark' ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></> : <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />)}
     </button>
   );

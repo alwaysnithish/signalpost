@@ -15,7 +15,7 @@ export default async function Page() {
   return (
     <div>
       <h1 className="mb-4 text-2xl font-extrabold">Moderation queue</h1>
-      {rows.length === 0 && <p className="glass rounded-2xl p-4">Nothing needs review.</p>}
+      {rows.length === 0 && <p className="glass rounded-md p-4">Nothing needs review.</p>}
       <ul className="space-y-3">{rows.map((r) => (
         <li key={r.id} className="fc">
           <p className="text-sm"><span className="chip">{r.status}</span> <span className="text-[var(--muted)]">{r.reports} report(s) · {r.email} · on “{r.story ?? 'Untitled'}”</span></p>

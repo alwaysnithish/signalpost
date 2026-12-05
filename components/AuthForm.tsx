@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { login, register, forgot, resetPassword } from '@/app/auth/actions';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
@@ -12,7 +13,7 @@ const input = 'mt-1 w-full rounded border border-[var(--line)] px-3 py-2';
 export default function AuthForm({ mode, sp }: { mode: Mode; sp: Record<string, string | undefined> }) {
   const m = META[mode];
   return (
-    <div className="glass mx-auto max-w-sm rounded-3xl p-6">
+    <div className="glass mx-auto max-w-sm rounded-lg p-6">
       <h1 className="mb-4 text-2xl font-bold">{m.title}</h1>
       {sp.error && <p role="alert" className="mb-4 rounded border border-brand p-3">{sp.error}</p>}
       {sp.ok && <p role="status" className="mb-4 rounded bg-[var(--soft)] p-3">Password updated. Sign in with the new password.</p>}
@@ -23,11 +24,11 @@ export default function AuthForm({ mode, sp }: { mode: Mode; sp: Record<string, 
         {mode !== 'reset' && <label className="block">Email<input name="email" type="email" required className={input} autoComplete="email" /></label>}
         {mode !== 'forgot' && <label className="block">{mode === 'reset' ? 'New password' : 'Password'}
           <input name="password" type="password" required minLength={10} className={input} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /></label>}
-        <button className="w-full rounded bg-brand px-4 py-2 font-semibold text-white hover:bg-blue-800">{m.button}</button>
+        <button className="w-full rounded bg-brand px-4 py-2 font-semibold text-[var(--bg)] hover:bg-blue-800">{m.button}</button>
       </form>
       <p className="mt-4 space-x-4 text-sm">
-        {mode === 'login' && <><a className="text-brand underline" href="/register">Create account</a><a className="text-brand underline" href="/forgot">Forgot password</a></>}
-        {mode !== 'login' && <a className="text-brand underline" href="/login">Back to sign in</a>}
+        {mode === 'login' && <><Link className="text-brand underline" href="/register">Create account</Link><Link className="text-brand underline" href="/forgot">Forgot password</Link></>}
+        {mode !== 'login' && <Link className="text-brand underline" href="/login">Back to sign in</Link>}
       </p>
       {(mode === 'login' || mode === 'register') && (
         <a href="/api/auth/google" className="mt-6 block rounded border border-[var(--line)] px-4 py-2 text-center hover:bg-[var(--soft)]">Continue with Google</a>

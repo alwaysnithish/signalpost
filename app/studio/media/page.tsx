@@ -15,8 +15,8 @@ export default async function Page() {
       <MediaUpload />
       <ul className="grid gap-3 sm:grid-cols-2">
         {rows.map((m) => (
-          <li key={m.id} className="glass rounded-2xl p-3 text-sm">
-            <img src={`/media/${m.id}`} alt={m.alt ?? ''} loading="lazy" className="mb-2 h-40 w-full rounded-xl object-cover" />
+          <li key={m.id} className="glass rounded-md p-3 text-sm">
+            <img src={`/media/${m.id}`} alt={m.alt ?? ''} loading="lazy" className="mb-2 h-40 w-full rounded-md object-cover" />
             <code className="break-all">/media/{m.id}</code>
             <span className="block text-[var(--muted)]">{Math.round(m.bytes / 1024)} KB · {new Date(m.created_at).toLocaleDateString('en-IN')}</span>
           </li>

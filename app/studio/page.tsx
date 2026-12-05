@@ -21,10 +21,10 @@ const IST = (d: string) => new Date(d).toLocaleString('en-IN', { timeZone: 'Asia
 import type { Role } from '@/lib/policy';
 const has = (u: SessionUser, r: Role) => u.roles.includes(r) || u.roles.includes('admin');
 function Card({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="glass rounded-3xl p-5"><h2 className="gh !p-0 mb-3">{title}</h2>{children}</section>;
+  return <section className="glass rounded-lg p-5"><h2 className="gh !p-0 mb-3">{title}</h2>{children}</section>;
 }
 function Stat({ label, value }: { label: string; value: number | string }) {
-  return <div className="glass rounded-2xl p-4"><p className="text-sm text-[var(--mu)]">{label}</p><b className="text-2xl">{value}</b></div>;
+  return <div className="glass rounded-md p-4"><p className="text-sm text-[var(--mu)]">{label}</p><b className="text-2xl">{value}</b></div>;
 }
 function StoryRow({ r, u }: { r: Row; u: SessionUser }) {
   const acts = actionsFor(u, r);
@@ -81,10 +81,10 @@ export default async function Studio({ searchParams }: { searchParams: { tab?: s
         {COLS.map((c) => {
           const rows = all.filter((r) => r.status === c);
           return (
-            <div key={c} className="glass min-w-[200px] rounded-2xl p-3">
+            <div key={c} className="glass min-w-[200px] rounded-md p-3">
               <h2 className="gh !p-0 mb-2 flex justify-between"><span>{c}</span><span>{rows.length}</span></h2>
               <ul className="space-y-2">{rows.map((r) => (
-                <li key={r.id} className="rounded-xl border border-[var(--line)] bg-[var(--cd)] p-2 text-sm">
+                <li key={r.id} className="rounded-md border border-[var(--line)] bg-[var(--cd)] p-2 text-sm">
                   <Link href={`/studio/${r.id}`} className="font-semibold">{r.title ?? 'Untitled'}</Link>
                   <span className="block text-xs text-[var(--mu)]">{r.author}</span>
                 </li>
@@ -132,7 +132,7 @@ export default async function Studio({ searchParams }: { searchParams: { tab?: s
         </div>
         <Card title="Top stories, 7 days">
           {top.length === 0 && <p className="text-[var(--mu)]">No views yet.</p>}
-          <ol className="space-y-2">{top.map((t) => <li key={t.id} className="flex justify-between gap-3 text-sm"><a href={`/studio/${t.id}`} className="underline">{t.title}</a><b>{t.views}</b></li>)}</ol>
+          <ol className="space-y-2">{top.map((t) => <li key={t.id} className="flex justify-between gap-3 text-sm"><Link href={`/studio/${t.id}`} className="underline">{t.title}</Link><b>{t.views}</b></li>)}</ol>
         </Card>
       </div>
     );
@@ -168,7 +168,7 @@ export default async function Studio({ searchParams }: { searchParams: { tab?: s
     const links: [string, string][] = [['/admin/categories', 'Categories'], ['/admin/moderation', 'Moderation'], ['/admin/polls', 'Polls'], ['/admin/digest', 'Digest'], ['/admin/settings', 'Settings'], ['/admin/support', 'Support cases'], ['/admin/analytics', 'Analytics'], ['/admin/watermark', 'Watermark'], ['/live', 'Live']];
     body = (
       <div className="space-y-3">
-        <Card title="Admin pages"><div className="flex flex-wrap gap-2">{links.map(([h, l]) => <a key={h} href={h} className="rounded-full border border-[var(--line)] px-4 py-2 text-sm font-semibold hover:bg-[var(--sf)]">{l}</a>)}</div></Card>
+        <Card title="Admin pages"><div className="flex flex-wrap gap-2">{links.map(([h, l]) => <Link key={h} href={h} className="rounded-md border border-[var(--line)] px-4 py-2 text-sm font-semibold hover:bg-[var(--sf)]">{l}</Link>)}</div></Card>
         <Card title="Recent activity">
           <ul className="space-y-2 text-sm">{log.map((l, i) => <li key={i} className="flex justify-between gap-3 border-b border-[var(--line)] py-1.5"><span>{l.action}</span><span className="text-[var(--mu)]">{l.email ?? 'system'} · {IST(l.created_at)}</span></li>)}</ul>
         </Card>
@@ -178,7 +178,7 @@ export default async function Studio({ searchParams }: { searchParams: { tab?: s
     body = (
       <Card title="Compose">
         <p className="mb-3 text-[var(--t2)]">Write a new story: English, Telugu, photos, video, embeds, hashtags. It is saved as a draft and autosaves as you write.</p>
-        <Link href="/studio/new" className="inline-block rounded-full bg-brand px-5 py-2 font-semibold text-white">Start a new story</Link>
+        <Link href="/studio/new" className="inline-block rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)]">Start a new story</Link>
       </Card>
     );
   }
@@ -187,11 +187,11 @@ export default async function Studio({ searchParams }: { searchParams: { tab?: s
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">Studio</h1>
-        {u.roles.some((r) => ['writer', 'admin'].includes(r)) && <Link href="/studio/new" className="rounded-full bg-brand px-4 py-2 font-semibold text-white">New story</Link>}
+        {u.roles.some((r) => ['writer', 'admin'].includes(r)) && <Link href="/studio/new" className="rounded-md bg-brand px-4 py-2 font-semibold text-[var(--bg)]">New story</Link>}
       </div>
       <nav aria-label="Studio sections" className="tabs overflow-x-auto">
         {visibleTabs.map(([k, label]) => (
-          <a key={k} href={tabHref(k)} aria-current={tab === k ? 'true' : undefined} className="whitespace-nowrap">{label}</a>
+          <Link key={k} href={tabHref(k)} aria-current={tab === k ? 'true' : undefined} className="whitespace-nowrap">{label}</Link>
         ))}
       </nav>
       {body}

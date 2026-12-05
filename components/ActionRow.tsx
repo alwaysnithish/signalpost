@@ -8,6 +8,7 @@
 
 
 'use client';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import HideButton from './HideButton';
 
@@ -60,7 +61,7 @@ export default function ActionRow({ articleId, href, reactions, comments, views 
       <button type="button" onClick={() => act('like')} aria-pressed={s?.mine === 'like'} title={signedOut ? 'Sign in to react' : undefined} className={btn(s?.mine === 'like')}>
         <I d={LIKE} />{short(likes)}<span className="sr-only">likes</span>
       </button>
-      <a href={`${href}#comments`} className={btn(false)}><I d={MSG} />{short(comments)}<span className="sr-only">comments</span></a>
+      <Link href={`${href}#comments`} className={btn(false)}><I d={MSG} />{short(comments)}<span className="sr-only">comments</span></Link>
       <span className={btn(false)} aria-label={`${views} views`}><I d={BARS} />{short(views)}</span>
       <button type="button" onClick={() => act('save')} aria-pressed={!!s?.saved} title={signedOut ? 'Sign in to save' : undefined} className={btn(!!s?.saved)}>
         <I d={MARK} />{s?.saved ? 'Saved' : 'Save'}

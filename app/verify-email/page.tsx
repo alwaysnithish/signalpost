@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { q } from '@/lib/db';
 import { sha256 } from '@/lib/password';
 
@@ -11,10 +12,10 @@ export default async function Page({ searchParams }: { searchParams: { token?: s
     if (r[0]) { await q('update users set email_verified_at = now() where id = $1::uuid', [r[0].user_id]); ok = true; }
   }
   return (
-    <div className="glass rounded-3xl p-6" role="status">
+    <div className="glass rounded-lg p-6" role="status">
       <h1 className="text-2xl font-extrabold">{ok ? 'Email confirmed' : 'Link not valid'}</h1>
       <p className="mt-2 text-[var(--text2)]">{ok ? 'Thank you. Your account is confirmed.' : 'This link is invalid or has expired. Sign in to your account to continue.'}</p>
-      <a href="/account" className="mt-4 inline-block text-brand underline">Go to your account</a>
+      <Link href="/account" className="mt-4 inline-block text-brand underline">Go to your account</Link>
     </div>
   );
 }

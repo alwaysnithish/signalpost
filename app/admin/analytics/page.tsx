@@ -29,20 +29,20 @@ export default async function Page() {
       <h1 className="text-2xl font-extrabold">Analytics</h1>
       <p className="text-sm text-[var(--muted)]">Readers who declined analytics are counted anonymously: they add to views but not to unique readers, and no IP is stored for them. Location comes from the hosting provider's headers and can be approximate.</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="glass rounded-2xl p-4"><p className="text-sm text-[var(--muted)]">Views, 14 days</p><b className="text-2xl">{totalViews.toLocaleString('en-IN')}</b></div>
-        <div className="glass rounded-2xl p-4"><p className="text-sm text-[var(--muted)]">Short-link clicks, 7 days</p><b className="text-2xl">{(clicks[0]?.n ?? 0).toLocaleString('en-IN')}</b></div>
-        <div className="glass rounded-2xl p-4"><p className="text-sm text-[var(--muted)]">Unique readers today (consenting)</p><b className="text-2xl">{(days.at(-1)?.uniques ?? 0).toLocaleString('en-IN')}</b></div>
+        <div className="glass rounded-md p-4"><p className="text-sm text-[var(--muted)]">Views, 14 days</p><b className="text-2xl">{totalViews.toLocaleString('en-IN')}</b></div>
+        <div className="glass rounded-md p-4"><p className="text-sm text-[var(--muted)]">Short-link clicks, 7 days</p><b className="text-2xl">{(clicks[0]?.n ?? 0).toLocaleString('en-IN')}</b></div>
+        <div className="glass rounded-md p-4"><p className="text-sm text-[var(--muted)]">Unique readers today (consenting)</p><b className="text-2xl">{(days.at(-1)?.uniques ?? 0).toLocaleString('en-IN')}</b></div>
       </div>
-      <section className="glass rounded-3xl p-5"><h2 className="gh">Daily views (IST)</h2>
+      <section className="glass rounded-lg p-5"><h2 className="gh">Daily views (IST)</h2>
         <table className="w-full text-sm"><thead><tr className="text-left text-[var(--muted)]"><th>Day</th><th>Views</th><th>Reads</th><th>Unique</th></tr></thead>
           <tbody>{days.map((d) => <tr key={d.d}><td className="py-1">{d.d}</td><td>{d.views}</td><td>{d.reads}</td><td>{d.uniques}</td></tr>)}</tbody></table>
       </section>
-      <section className="glass rounded-3xl p-5"><h2 className="gh">Top stories, 7 days</h2>
+      <section className="glass rounded-lg p-5"><h2 className="gh">Top stories, 7 days</h2>
         {top.map((t) => <div key={t.title} className="mb-2"><div className="flex justify-between text-sm"><span>{t.title}</span><b>{t.views}</b></div>{bar(t.views, max(top))}</div>)}
       </section>
       <div className="grid gap-3 md:grid-cols-2">
         {[['Areas (states and regions)', regions], ['Devices', devices], ['Where readers come from', refs]].map(([title, rows]) => (
-          <section key={title as string} className="glass rounded-3xl p-5"><h2 className="gh">{title as string}</h2>
+          <section key={title as string} className="glass rounded-lg p-5"><h2 className="gh">{title as string}</h2>
             {(rows as { k: string; n: number }[]).map((r) => <div key={r.k} className="mb-2"><div className="flex justify-between text-sm"><span>{r.k}</span><b>{r.n}</b></div>{bar(r.n, max(rows as { n: number }[]))}</div>)}
           </section>
         ))}

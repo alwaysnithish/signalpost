@@ -13,11 +13,11 @@ export default function Consent() {
   }
   if (!show) return null;
   return (
-    <div role="dialog" aria-label="Analytics choice" className="glass fixed inset-x-3 bottom-20 z-30 mx-auto max-w-xl rounded-2xl border border-[var(--line)] p-4 shadow-lg md:bottom-4">
+    <div role="dialog" aria-label="Analytics choice" className="glass fixed inset-x-3 bottom-20 z-30 mx-auto max-w-xl rounded-md border border-[var(--line)] p-4 shadow-lg md:bottom-4">
       <p className="text-sm">We count readership to improve the news. Accept to let us recognise returning visitors; decline and we only keep anonymous totals. Sign-in cookies are always on.</p>
       <div className="mt-3 flex gap-2">
-        <button onClick={() => choose('accepted')} className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white">Accept</button>
-        <button onClick={() => choose('declined')} className="rounded-full border border-[var(--line)] px-4 py-1.5 text-sm">Decline</button>
+        <button onClick={() => choose('accepted')} className="rounded-md bg-brand px-4 py-1.5 text-sm font-semibold text-[var(--bg)]">Accept</button>
+        <button onClick={() => choose('declined')} className="rounded-md border border-[var(--line)] px-4 py-1.5 text-sm">Decline</button>
       </div>
     </div>
   );

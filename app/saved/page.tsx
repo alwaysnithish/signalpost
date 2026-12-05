@@ -20,7 +20,7 @@ export default async function Page() {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-extrabold">Saved</h1>
-      {items.length === 0 && <p className="glass rounded-2xl p-4">Nothing saved yet. Tap Save on any story to keep it here.</p>}
+      {items.length === 0 && <p className="glass rounded-md p-4">Nothing saved yet. Tap Save on any story to keep it here.</p>}
       <ul className="space-y-3">{items.map((a) => <FeedCard key={a.article_id + a.lang} a={a} />)}</ul>
     </div>
   );

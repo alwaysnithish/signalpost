@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
@@ -81,12 +82,12 @@ export default async function ArticlePage({ params }: Props) {
       <ReadingProgress />
 
       {/* 1. The story */}
-      <article lang={a.lang} className="glass rounded-[28px] p-5 md:p-8">
+      <article lang={a.lang} className="glass rounded-lg p-5 md:p-8">
         {a.status === 'withdrawn' && (
-          <p role="status" className="mb-4 rounded-2xl bg-[var(--soft)] p-3 text-sm">{a.lang === 'te' ? 'ఈ కథనాన్ని ప్రచురణకర్తలు ఉపసంహరించారు.' : 'This story has been withdrawn by the publisher.'}</p>
+          <p role="status" className="mb-4 rounded-md bg-[var(--soft)] p-3 text-sm">{a.lang === 'te' ? 'ఈ కథనాన్ని ప్రచురణకర్తలు ఉపసంహరించారు.' : 'This story has been withdrawn by the publisher.'}</p>
         )}
         <header className="flex items-center gap-3">
-          <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[var(--bl)] text-sm font-extrabold text-white">SP</span>
+          <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[var(--bl)] text-sm font-extrabold text-[var(--bg)]">SP</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <b>{config.brand} Desk</b>
             <span className="text-[var(--mu)]">
@@ -96,8 +97,8 @@ export default async function ArticlePage({ params }: Props) {
         </header>
 
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          {a.category && <a href={`/categories/${a.category}`} className="chip">{a.category}</a>}
-          {other && a.other_slug && <a className="text-[var(--bl)] underline" hrefLang={other} href={articlePath(other, a.other_slug)}>{other === 'te' ? 'తెలుగు' : 'English'}</a>}
+          {a.category && <Link href={`/categories/${a.category}`} className="chip">{a.category}</Link>}
+          {other && a.other_slug && <Link className="text-[var(--bl)] underline" hrefLang={other} href={articlePath(other, a.other_slug)}>{other === 'te' ? 'తెలుగు' : 'English'}</Link>}
           <span className="text-[var(--mu)]">{formatPublicId(a.public_id)}</span>
         </div>
 
@@ -106,13 +107,13 @@ export default async function ArticlePage({ params }: Props) {
 
                 {a.cover_id && (
           <figure className="mt-6">
-            <img src={`/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="w-full rounded-[20px] object-cover" />
+            <img src={`/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="w-full rounded-md object-cover" />
           </figure>
         )}
 
         {hasBody
           ? <div lang={a.lang} className="article mt-6 text-[var(--t2)]" dangerouslySetInnerHTML={{ __html: sanitize(a.body_html) }} />
-          : <p className="mt-6 rounded-2xl bg-[var(--soft)] p-4">{tx.missing} {other && a.other_slug && <a className="text-[var(--bl)] underline" href={articlePath(other, a.other_slug)}>{tx.read}</a>}</p>}
+          : <p className="mt-6 rounded-md bg-[var(--soft)] p-4">{tx.missing} {other && a.other_slug && <Link className="text-[var(--bl)] underline" href={articlePath(other, a.other_slug)}>{tx.read}</Link>}</p>}
 
         {fixes.length > 0 && (
           <section aria-label={tx.fix} className="mt-8 border-t border-[var(--line)] pt-4">
@@ -120,7 +121,7 @@ export default async function ArticlePage({ params }: Props) {
             <ul className="space-y-2 text-sm">
               {fixes.map((f, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-[var(--sf)] px-2.5 py-0.5 text-xs font-bold text-[var(--wr)]">{f.kind === 'correction' ? tx.corr : tx.upd}</span>
+                  <span className="rounded-md bg-[var(--sf)] px-2.5 py-0.5 text-xs font-bold text-[var(--wr)]">{f.kind === 'correction' ? tx.corr : tx.upd}</span>
                   <span className="text-[var(--t2)]">{f.note}</span>
                   <time className="text-[var(--mu)]" dateTime={f.created_at}>{new Date(f.created_at).toLocaleDateString(a.lang === 'te' ? 'te-IN' : 'en-IN')}</time>
                 </li>
@@ -131,7 +132,7 @@ export default async function ArticlePage({ params }: Props) {
 
         {a.tags?.length > 0 && (
           <ul className="mt-6 flex flex-wrap gap-2" aria-label={a.lang === 'te' ? 'హ్యాష్‌ట్యాగ్‌లు' : 'Hashtags'}>
-            {a.tags.map((t) => <li key={t}><a href={`/search?q=${encodeURIComponent(t)}&lang=${a.lang}`} className="rounded-full bg-[var(--sf)] px-3 py-1 text-sm font-bold text-[var(--bl)] hover:underline">#{t}</a></li>)}
+            {a.tags.map((t) => <li key={t}><Link href={`/search?q=${encodeURIComponent(t)}&lang=${a.lang}`} className="rounded-md bg-[var(--sf)] px-3 py-1 text-sm font-bold text-[var(--bl)] hover:underline">#{t}</Link></li>)}
           </ul>
         )}
 

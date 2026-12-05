@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { headers } from 'next/headers';
 import { latest, forYou, type FeedItem } from '@/lib/articles';
 import { getUser } from '@/lib/auth';
@@ -27,19 +28,19 @@ export default async function Home({ lang, fmt, tab }: { lang: Lang; fmt?: strin
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(site).replace(/</g, '\\u003c') }} />
       <h1 className="sr-only">{lang === 'te' ? 'తాజా వార్తలు' : 'Latest news'}</h1>
       <nav className="tabs" aria-label="Feed">
-        <a href={`${base}?tab=foryou`} aria-current={personal ? 'true' : undefined}>{T.fy}</a>
-        <a href={`${base}?tab=latest`} aria-current={!personal ? 'true' : undefined}>{T.lt}</a>
+        <Link href={`${base}?tab=foryou`} aria-current={personal ? 'true' : undefined}>{T.fy}</Link>
+        <Link href={`${base}?tab=latest`} aria-current={!personal ? 'true' : undefined}>{T.lt}</Link>
       </nav>
       {!u && <p className="text-sm text-[var(--mu)]">{T.sign}</p>}
       <nav aria-label="Post types" className="flex gap-2 overflow-x-auto pb-1">
         {FM.map(([k, label]) => (
-          <a key={k} href={k ? `${base}?f=${k}` : base} aria-current={(f ?? '') === k ? 'true' : undefined}
-            className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-bold ${(f ?? '') === k ? 'bg-[var(--bl)] text-white' : 'glass text-[var(--t2)]'}`}>{label}</a>
+          <Link key={k} href={k ? `${base}?f=${k}` : base} aria-current={(f ?? '') === k ? 'true' : undefined}
+            className={`whitespace-nowrap rounded-md border px-3 py-1 text-sm font-medium ${(f ?? '') === k ? 'border-[var(--bl)] bg-[var(--bl)] text-[var(--bg)]' : 'border-[var(--line)] bg-[var(--card)] text-[var(--t2)] hover:border-[var(--mu)]'}`}>{label}</Link>
         ))}
       </nav>
-      {items === null && <p role="alert" className="glass rounded-2xl p-4">{T.err}</p>}
-      {items !== null && visible.length === 0 && <p className="glass rounded-2xl p-4">{T.empty}</p>}
-      <ul className="space-y-4">{visible.map((a) => <FeedCard key={a.lang + a.slug} a={a} />)}</ul>
+      {items === null && <p role="alert" className="glass rounded-md p-4">{T.err}</p>}
+      {items !== null && visible.length === 0 && <p className="glass rounded-md p-4">{T.empty}</p>}
+      <ul className="space-y-3">{visible.map((a) => <FeedCard key={a.lang + a.slug} a={a} />)}</ul>
     </div>
   );
 }

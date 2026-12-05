@@ -4,7 +4,7 @@ import { decideCase } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Support cases' };
-const inp = 'rounded-2xl border border-[var(--line)] px-3 py-2';
+const inp = 'rounded-md border border-[var(--line)] px-3 py-2';
 export default async function Page() {
   await requireRole('admin');
   const rows = await q<{ id: string; case_ref: string; kind: string; contact_email: string; url: string | null; details: string; status: string; decision: string | null; created_at: string }>(
@@ -14,9 +14,9 @@ export default async function Page() {
     <div className="space-y-3">
       <h1 className="text-2xl font-extrabold">Support cases</h1>
       <p className="text-sm text-[var(--mu)]">Record a decision for every case. Removing a story is a legal action: the story stops being public, and its record and history are kept. Each evidence download is logged.</p>
-      {rows.length === 0 && <p className="glass rounded-2xl p-4">No cases yet.</p>}
+      {rows.length === 0 && <p className="glass rounded-md p-4">No cases yet.</p>}
       {rows.map((r) => (
-        <section key={r.id} className="glass space-y-2 rounded-3xl p-4">
+        <section key={r.id} className="glass space-y-2 rounded-lg p-4">
           <p className="flex flex-wrap items-center gap-2 text-sm"><b>{r.case_ref}</b><span className="chip">{r.kind}</span><span className="chip">{r.status}</span><span className="text-[var(--mu)]">{r.contact_email} · {new Date(r.created_at).toLocaleDateString('en-IN')}</span></p>
           {r.url && <p className="break-all text-sm">Link: {r.url}</p>}
           <p className="whitespace-pre-wrap text-[var(--t2)]">{r.details}</p>
@@ -30,7 +30,7 @@ export default async function Page() {
             <input name="story" placeholder="Story ID (e.g. 123), optional" aria-label="Story ID" className={inp} />
             <textarea name="decision" maxLength={1000} placeholder="Decision and reason" aria-label="Decision" className={`${inp} sm:col-span-2`} />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="remove" value="1" /> Also remove the story above</label>
-            <button className="rounded-full bg-brand px-5 py-2 font-semibold text-white sm:justify-self-start">Save decision</button>
+            <button className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] sm:justify-self-start">Save decision</button>
           </form>
         </section>
       ))}

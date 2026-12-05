@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: { msg?: str
         <input name="slug" placeholder="slug" aria-label="Slug" className={input} required />
         <input name="name_en" placeholder="English name" aria-label="English name" className={input} required />
         <input name="name_te" lang="te" placeholder="తెలుగు పేరు" aria-label="Telugu name" className={input} required />
-        <button className="rounded bg-brand px-4 py-1 font-semibold text-white">Add category</button>
+        <button className="rounded bg-brand px-4 py-1 font-semibold text-[var(--bg)]">Add category</button>
       </form>
     </div>
   );

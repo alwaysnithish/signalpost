@@ -14,12 +14,12 @@ export default function EvidenceUpload({ caseRef }: { caseRef: string }) {
     setMsg(r.ok ? 'Evidence received. It is visible only to the review team.' : j.error ?? 'Upload failed.');
   }
   return (
-    <form onSubmit={up} className="glass space-y-2 rounded-3xl p-4">
+    <form onSubmit={up} className="glass space-y-2 rounded-lg p-4">
       <h2 className="gh !p-0">Add evidence (PDF, JPEG or PNG, up to 10 MB)</h2>
       <input type="hidden" name="case" value={caseRef} />
-      <input name="email" type="email" required placeholder="The email you used for this case" aria-label="Email" className="w-full rounded-2xl border border-[var(--line)] px-4 py-2" />
+      <input name="email" type="email" required placeholder="The email you used for this case" aria-label="Email" className="w-full rounded-md border border-[var(--line)] px-4 py-2" />
       <input name="file" type="file" required accept="application/pdf,image/jpeg,image/png" aria-label="Evidence file" className="block w-full text-sm" />
-      <button disabled={busy} className="rounded-full bg-brand px-5 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Uploading…' : 'Upload evidence'}</button>
+      <button disabled={busy} className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? 'Uploading…' : 'Upload evidence'}</button>
       {msg && <p role={ok ? 'status' : 'alert'} className="text-sm">{msg}</p>}
     </form>
   );

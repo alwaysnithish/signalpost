@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { q } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -13,10 +14,10 @@ export default async function Page() {
       <p className="text-sm text-[var(--mu)]">Pick a topic to read its stories. Set your interests in your profile to shape For you.</p>
       <ul className="grid gap-3 sm:grid-cols-2">
         {cats.map((c) => (
-          <li key={c.slug}><a href={`/categories/${c.slug}`} className="fc block">
+          <li key={c.slug}><Link href={`/categories/${c.slug}`} className="fc block">
             <b className="headline text-lg">{c.name_en}</b> <span lang="te" className="text-[var(--mu)]">{c.name_te}</span>
             <p className="text-sm text-[var(--mu)]">{c.n} {c.n === 1 ? 'story' : 'stories'}</p>
-          </a></li>
+          </Link></li>
         ))}
       </ul>
     </div>

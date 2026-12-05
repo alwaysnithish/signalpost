@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { requireRole } from '@/lib/auth';
 import { q } from '@/lib/db';
@@ -20,7 +21,7 @@ export default async function Page({ params }: { params: { id: string } }) {
   const cats = await activeCategories();
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between"><a href={`/studio/${a.id}`} className="text-sm text-[var(--bl)] underline">Back to the story</a><DeleteStory id={a.id} /></div>
+      <div className="flex items-center justify-between"><Link href={`/studio/${a.id}`} className="text-sm text-[var(--bl)] underline">Back to the story</Link><DeleteStory id={a.id} /></div>
       <Editor cats={cats} initial={{ id: a.id, category_id: a.category_id, format: a.format, cover_id: a.cover_id, translations }} />
     </div>
   );

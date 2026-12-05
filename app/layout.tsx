@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import './globals.css';
 import type { ReactNode } from 'react';
 import { config } from '@/lib/config';
@@ -7,6 +8,7 @@ import Consent from '@/components/Consent';
 import DigestCountdown from '@/components/DigestCountdown';
 import RightPanel from '@/components/RightPanel';
 import Footer from '@/components/Footer';
+import CategoryBar from '@/components/CategoryBar';
 import Reveal from '@/components/Reveal';
 import { getUser } from '@/lib/auth';
 import { q } from '@/lib/db';
@@ -17,9 +19,9 @@ export const metadata = { ...(config.siteUrl ? { metadataBase: new URL(config.si
 const themeScript = `try{var t=localStorage.getItem('sp_theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add('js')`;
 
 const Lang = () => (
-  <nav aria-label="Language" className="flex gap-1 text-sm">
-    <a href="/" hrefLang="en" className="rounded-full px-3 py-1 hover:bg-[var(--soft)]">EN</a>
-    <a href="/te" hrefLang="te" lang="te" className="rounded-full px-3 py-1 hover:bg-[var(--soft)]">తెలుగు</a>
+  <nav aria-label="Language" className="flex items-center text-sm font-medium">
+    <Link href="/" hrefLang="en" className="rounded px-2.5 py-1 text-[var(--t2)] hover:bg-[var(--soft)]">EN</Link>
+    <Link href="/te" hrefLang="te" lang="te" className="rounded px-2.5 py-1 text-[var(--t2)] hover:bg-[var(--soft)]">తెలుగు</Link>
   </nav>
 );
 
@@ -34,34 +36,36 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* The artifact's exact font request: same families, weights and optical sizes. */}
+        {/* Inter for interface text, Newsreader for headlines and articles, Noto for Telugu. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;800&family=Fraunces:opsz,wght@9..144,700;9..144,800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,700;6..72,800&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Noto+Serif+Telugu:wght@400;700&display=swap"
         />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
-        <header className="glass sticky top-0 z-10 border-x-0 border-t-0">
-          <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 py-2">
-            <a href="/" className="flex items-center gap-2 text-[22px] font-extrabold text-brand" style={{ fontFamily: 'Fraunces, serif' }}>
-              <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="14" width="4" height="7" rx="2" fill="currentColor" /><rect x="10" y="9" width="4" height="12" rx="2" fill="currentColor" /><rect x="17" y="3" width="4" height="18" rx="2" fill="currentColor" /></svg>{config.brand}
-            </a>
-            <form action="/search" role="search" className="mx-2 max-w-sm flex-1">
-              <input name="q" type="search" placeholder={`Search ${config.brand}`} aria-label="Search stories" className="w-full rounded-full border border-[var(--line)] px-4 py-2" />
+        <header className="sticky top-0 z-10 border-b border-[var(--line)] bg-[var(--card)]">
+          <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 py-2.5">
+            <Link href="/" className="flex items-center gap-2 text-[26px] font-extrabold leading-none tracking-tight" style={{ fontFamily: 'var(--font-display)' }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" className="text-brand"><rect x="3" y="14" width="4" height="7" rx="1" fill="currentColor" /><rect x="10" y="9" width="4" height="12" rx="1" fill="currentColor" /><rect x="17" y="3" width="4" height="18" rx="1" fill="currentColor" /></svg>
+              {config.brand}
+            </Link>
+            <form action="/search" role="search" className="mx-2 hidden max-w-sm flex-1 sm:block">
+              <input name="q" type="search" placeholder="Search stories" aria-label="Search stories" className="w-full rounded-md border border-[var(--line)] px-3.5 py-1.5 text-sm" />
             </form>
-            <div className="ml-auto flex items-center gap-1"><Lang /><ThemeToggle /></div>
+            <div className="ml-auto flex items-center gap-1"><Link href="/search" aria-label="Search" className="grid h-10 w-10 place-items-center rounded-md hover:bg-[var(--soft)] sm:hidden"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg></Link><Lang /><ThemeToggle /></div>
           </div>
         </header>
+        <CategoryBar cats={cats} />
         <div className="mx-auto flex max-w-[1320px] items-start justify-center gap-5 px-3">
-          <aside className="sticky top-[76px] hidden w-[250px] shrink-0 pt-3 lg:block">
+          <aside className="sticky top-[72px] hidden w-[230px] shrink-0 pt-3 lg:block">
             <LeftPanel unread={unread} roles={u?.roles ?? []} />
             <DigestCountdown time={digestTime} />
           </aside>
-          <main className="w-full max-w-[640px] space-y-3 py-4">{children}</main>
-          <aside className="sticky top-[76px] hidden max-h-[calc(100vh-90px)] w-80 shrink-0 overflow-y-auto pt-3 xl:block" style={{ scrollbarWidth: 'none' }}>
+          <main className="w-full max-w-[680px] space-y-4 py-5">{children}</main>
+          <aside className="sticky top-[72px] hidden max-h-[calc(100vh-90px)] w-[300px] shrink-0 overflow-y-auto pt-3 xl:block" style={{ scrollbarWidth: 'none' }}>
             <RightPanel userId={u?.id ?? null} cats={cats} />
           </aside>
         </div>

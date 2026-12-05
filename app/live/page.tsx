@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { q } from '@/lib/db';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Live' };
@@ -6,9 +7,9 @@ export default async function Page() {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-extrabold">Live</h1>
-      {rows.length === 0 && <p className="glass rounded-2xl p-4">No live events right now.</p>}
+      {rows.length === 0 && <p className="glass rounded-md p-4">No live events right now.</p>}
       <ul className="space-y-3">{rows.map((e) => (
-        <li key={e.slug}><a href={`/live/${e.slug}`} className="fc flex items-center justify-between"><span className="headline font-bold">{e.title}</span><span className="chip">{e.status === 'live' ? 'Live' : 'Ended'}</span></a></li>
+        <li key={e.slug}><Link href={`/live/${e.slug}`} className="fc flex items-center justify-between"><span className="headline font-bold">{e.title}</span><span className="chip">{e.status === 'live' ? 'Live' : 'Ended'}</span></Link></li>
       ))}</ul>
     </div>
   );

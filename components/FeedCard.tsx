@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { articlePath } from '@/lib/config';
 import { timeAgo } from '@/lib/time';
@@ -42,11 +43,11 @@ export default function FeedCard({ a }: { a: FeedItem }) {
     return (
       <li className="reveal relative">
         <div className="fc sh">
-          <a href={href} lang={a.lang} className="block">
+          <Link href={href} lang={a.lang} className="block">
             {head}
-            <p className="big my-2 text-[22px] font-bold leading-snug">{a.title}</p>
+            <p className="big my-2 text-[1.4rem] leading-snug">{a.title}</p>
             {a.summary && <p className="text-[var(--t2)]">{a.summary}</p>}
-          </a>
+          </Link>
           {actions}
         </div>
       </li>
@@ -57,17 +58,17 @@ export default function FeedCard({ a }: { a: FeedItem }) {
     <li className="reveal relative">
       <div className={`fc ${VARIANT[a.format] ?? ''}`}>
         <div className="flex gap-4">
-          <a href={href} lang={a.lang} className="min-w-0 flex-1">
+          <Link href={href} lang={a.lang} className="min-w-0 flex-1">
             {head}
-            <h2 className="headline mt-1 text-lg font-bold leading-snug">{a.title}</h2>
+            <h2 className="headline mt-1.5">{a.title}</h2>
             {a.summary && <p className="mt-1 line-clamp-2 text-[var(--t2)]">{a.summary}</p>}
             <p className="mt-2 flex items-center gap-2 text-sm text-[var(--mu)]">
               <SignalBars n={views} />{short(views)} reads
             </p>
-          </a>
+          </Link>
           {cover && (
             // Real uploaded photo only. No placeholder when a story has no cover.
-            <img src={cover} alt="" loading="lazy" className="h-28 w-28 flex-none rounded-2xl object-cover" />
+            <img src={cover} alt="" loading="lazy" className="aspect-[4/3] w-28 flex-none rounded object-cover sm:w-36" />
           )}
         </div>
         {actions}

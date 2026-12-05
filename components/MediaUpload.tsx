@@ -14,10 +14,10 @@ export default function MediaUpload() {
     if (r.ok) setUrl(j.url); else setErr(j.error ?? 'Upload failed.');
   }
   return (
-    <form onSubmit={up} className="glass space-y-3 rounded-3xl p-5">
+    <form onSubmit={up} className="glass space-y-3 rounded-lg p-5">
       <input name="file" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Image file" className="block w-full text-sm" />
-      <input name="alt" maxLength={200} placeholder="Describe the image (alt text)" aria-label="Alt text" className="w-full rounded-2xl border border-[var(--line)] px-4 py-2" />
-      <button disabled={busy} className="rounded-full bg-brand px-5 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Uploading…' : 'Upload'}</button>
+      <input name="alt" maxLength={200} placeholder="Describe the image (alt text)" aria-label="Alt text" className="w-full rounded-md border border-[var(--line)] px-4 py-2" />
+      <button disabled={busy} className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? 'Uploading…' : 'Upload'}</button>
       {err && <p role="alert" className="text-sm">{err}</p>}
       {url && <p role="status" className="text-sm">Uploaded. Address: <code className="break-all">{url}</code></p>}
     </form>

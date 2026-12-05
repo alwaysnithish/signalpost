@@ -11,7 +11,7 @@ export default function HideButton({ articleId }: { articleId: string }) {
   }
   return (
     <>
-      <button type="button" onClick={hide} aria-label="Not interested in this story" className="rounded-full px-3 py-1.5 text-sm text-[var(--mu)] hover:bg-[var(--sf)]">Hide</button>
+      <button type="button" onClick={hide} aria-label="Not interested in this story" className="rounded-md px-3 py-1.5 text-sm text-[var(--mu)] hover:bg-[var(--sf)]">Hide</button>
       {err && <span role="alert" className="sr-only">{err}</span>}
     </>
   );

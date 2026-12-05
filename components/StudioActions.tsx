@@ -20,9 +20,9 @@ export default function StudioActions({ id, actions }: { id: string; actions: st
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        {actions.includes('schedule') && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Schedule time" className="rounded-full border border-[var(--line)] px-3 py-1.5 text-sm" />}
+        {actions.includes('schedule') && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Schedule time" className="rounded-md border border-[var(--line)] px-3 py-1.5 text-sm" />}
         {actions.map((a) => (
-          <button key={a} disabled={busy} onClick={() => run(a)} className={a === 'publish' || a === 'approve' || a === 'submit' ? btn + ' !border-transparent !bg-brand !text-white' : btn}>{LABEL[a]}</button>
+          <button key={a} disabled={busy} onClick={() => run(a)} className={a === 'publish' || a === 'approve' || a === 'submit' ? btn + ' !border-transparent !bg-brand !text-[var(--bg)]' : btn}>{LABEL[a]}</button>
         ))}
       </div>
       {msg && <p role="alert" className="mt-2 text-sm">{msg}</p>}

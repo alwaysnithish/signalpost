@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { q } from '@/lib/db';
 import { articlePath, type Lang } from '@/lib/config';
 import QuickPoll from './QuickPoll';
@@ -21,29 +22,29 @@ export default async function RightPanel({ userId, cats }: { userId: string | nu
     <>
       {live[0] && (
         <section className="panel" aria-labelledby="sb"><h2 id="sb" className="gh">Scoreboard</h2>
-          <a href={`/live/${live[0].slug}`} className="block px-2 pb-1">
+          <Link href={`/live/${live[0].slug}`} className="block px-2 pb-1">
             <p className="mb-1 text-sm"><span className="pulse" aria-hidden="true" /> <b>{live[0].title}</b></p>
             {teams.map((t) => <div key={t.name} className="flex justify-between py-0.5"><b>{t.name}</b><b>{t.score}</b></div>)}
-          </a>
+          </Link>
         </section>
       )}
       {signals.length > 0 && (
         <section className="panel" aria-labelledby="rs"><h2 id="rs" className="gh">Rising signals</h2>
           {signals.map((s, i) => (
-            <a key={s.slug} href={articlePath(s.lang, s.slug)} className="rl text-sm">
+            <Link key={s.slug} href={articlePath(s.lang, s.slug)} className="rl text-sm">
               <span className="sig" aria-hidden="true">{[1, 2, 3, 4].map((n) => <i key={n} className={n <= 4 - i ? 'on' : ''} style={{ height: 4 + n * 4 }} />)}</span>
               <span className="line-clamp-2">{s.title}</span>
-            </a>
+            </Link>
           ))}
         </section>
       )}
       <QuickPoll />
       <section className="panel" aria-labelledby="yc"><h2 id="yc" className="gh">Your communities</h2>
-        {mine.length > 0 ? mine.map((c) => <a key={c.slug} href={`/communities/${c.slug}`} className="rl text-sm">{c.name}</a>)
-          : <p className="px-2 pb-1 text-sm text-[var(--mu)]">{userId ? 'You have not joined any yet. ' : 'Sign in to join. '}<a href="/communities" className="text-[var(--bl)] underline">Browse communities</a></p>}
+        {mine.length > 0 ? mine.map((c) => <Link key={c.slug} href={`/communities/${c.slug}`} className="rl text-sm">{c.name}</Link>)
+          : <p className="px-2 pb-1 text-sm text-[var(--mu)]">{userId ? 'You have not joined any yet. ' : 'Sign in to join. '}<Link href="/communities" className="text-[var(--bl)] underline">Browse communities</Link></p>}
       </section>
       <section className="panel" aria-labelledby="tp"><h2 id="tp" className="gh">Topics</h2>
-        {cats.map((c) => <a key={c.slug} href={`/categories/${c.slug}`} className="rl text-sm"><span className="font-semibold">{c.name_en}</span><span lang="te" className="ml-auto text-[var(--mu)]">{c.name_te}</span></a>)}
+        {cats.map((c) => <Link key={c.slug} href={`/categories/${c.slug}`} className="rl text-sm"><span className="font-semibold">{c.name_en}</span><span lang="te" className="ml-auto text-[var(--mu)]">{c.name_te}</span></Link>)}
       </section>
     </>
   );
