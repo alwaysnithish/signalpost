@@ -7,14 +7,14 @@ export const evidenceDir = () => process.env.EVIDENCE_DIR || path.join(process.c
 
 export async function putObject(key: string, data: Buffer) {
   await mkdir(mediaDir(), { recursive: true });
-  await writeFile(path.join(mediaDir(), key), data, { flag: 'wx' });
+await writeFile(path.join(mediaDir(), key), new Uint8Array(data), { flag: 'wx' });
 }
 export const getObject = (key: string) => readFile(path.join(mediaDir(), key));
 export const safeKey = (k: string) => /^[a-f0-9]{32}(-\d{3,4})?\.(jpg|png|webp|avif|mp4|webm)$/.test(k);
 
 export async function putEvidence(key: string, data: Buffer) {
   await mkdir(evidenceDir(), { recursive: true });
-  await writeFile(path.join(evidenceDir(), key), data, { flag: 'wx' });
+await writeFile(path.join(evidenceDir(), key), new Uint8Array(data), { flag: 'wx' });
 }
 export const getEvidence = (key: string) => readFile(path.join(evidenceDir(), key));
 export const safeEvidenceKey = (k: string) => /^[a-f0-9]{32}\.(pdf|jpg|png)$/.test(k);

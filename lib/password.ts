@@ -16,7 +16,11 @@ export async function verifyPassword(pw: string, stored: string): Promise<boolea
   if (!s || !h) return false;
   const a = await scryptKey(pw, Buffer.from(s, 'hex'));
   const b = Buffer.from(h, 'hex');
-  return a.length === b.length && timingSafeEqual(a, b);
+return a.length === b.length &&
+  timingSafeEqual(
+    new Uint8Array(a),
+    new Uint8Array(b)
+  );
 }
 
 export const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
