@@ -1,0 +1,120 @@
+# SignalPost: setup and run guide
+
+Works on any domain. No domain name is written in the code. By default the site uses whatever address it is opened on.
+
+## 1. What you need
+- Node.js 20 or newer (`node -v` to check) and npm.
+- A free Neon account (https://neon.tech). Optional: Google OAuth credentials, an SMTP mailbox, a Gemini key.
+- Disk and time: `npm install` downloads roughly 100-150 MB and uses roughly 400-600 MB on disk.
+
+## 2. Create the database (once)
+1. In Neon, create a **new** project or a **new database** (for example `signalpost`). Do not reuse a database that another app uses: the migrations create tables named `users`, `sessions`, and so on.
+2. Copy the connection string. It looks like `postgresql://user:password@host/dbname?sslmode=require`.
+
+## 3. Install and configure
+```bash
+unzip signalpost.zip
+cd signalpost
+npm install
+cp .env.example .env.local        # Windows (cmd): copy .env.example .env.local
+```
+Open `.env.local` and set at least `DATABASE_URL`, `CRON_SECRET` and `IP_HASH_SALT`.
+Generate a random secret with:
+```bash
+node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+```
+Everything else is optional. Leave the domain settings empty to run on any domain.
+
+## 4. Create the tables and starter data
+```bash
+npm run db:migrate     # creates all tables (safe to run again; it applies only new migrations)
+npm run db:seed        # categories and default settings (safe to run again)
+```
+
+## 5. Run it
+```bash
+npm run dev            # development: open http://localhost:3000
+```
+Production:
+```bash
+npm run build
+npm start              # listens on port 3000; use  PORT=8080 npm start  for another port
+```
+
+## 6. Make your first admin
+1. Open `/register` and create your account.
+2. Grant roles from the terminal (repeat per account and role):
+```bash
+npm run db:grant -- you@example.com admin
+npm run db:grant -- writer@example.com writer
+npm run db:grant -- editor@example.com editor
+npm run db:grant -- publisher@example.com publisher
+```
+Roles load on the next page view. A user can hold several roles, but nobody can approve or publish a story they wrote, so a complete test needs three accounts (writer, editor, publisher).
+
+## 7. Try the publishing flow
+1. **Writer:** `/studio/new` -> write a title and body -> **Save draft** -> **Submit for review**.
+2. **Editor:** `/studio` -> open the story -> **Approve**.
+3. **Publisher:** open the story -> **Publish now** (or pick a time and **Schedule**).
+4. The story appears on the home page. Its count URLs (`/123` and `/category/12`) redirect (301) to its address.
+5. Admin pages: `/admin/categories`, `/admin/moderation`, `/admin/polls`. Public pages: `/polls`, `/verify`.
+
+## 8. Using your own domain (any domain, any time)
+- **Nothing to change in the code.** Point the domain at your host and open it.
+- **Recommended in production:** set `SITE_URL=https://your-domain.example` in the environment. This fixes links in emails and canonical addresses.
+- **If you leave `SITE_URL` empty:** the site builds links from the address in the request. To stop forged `Host` headers, set `ALLOWED_HOSTS=your-domain.example,www.your-domain.example`.
+- **Google sign-in:** in Google Cloud Console add `https://your-domain.example/api/auth/google/callback` (and `http://localhost:3000/api/auth/google/callback` for local use) to the OAuth client's authorised redirect URIs. Add one for every domain you use.
+- **Changing domain later:** update `SITE_URL` (if set), `ALLOWED_HOSTS` (if set), the Google redirect URIs, and the address your scheduler calls (step 10). Your database does not change.
+- **Reverse proxies and load balancers:** pass the `Host`, `X-Forwarded-Host` and `X-Forwarded-Proto` headers.
+
+## 9. Email (password reset)
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM`. With Gmail use host `smtp.gmail.com`, port `587`, and an app password (not your normal password). Without SMTP, reset links print in the server terminal.
+
+## 10. Scheduled publishing (free)
+The same call also builds the daily digest after its configured time (default 9:00 PM India time; change it at `/admin/settings`). Scheduled stories go live when something calls this address every few minutes:
+```bash
+curl -H "Authorization: Bearer YOUR_CRON_SECRET" https://your-domain.example/api/jobs/publish-due
+```
+Any free scheduler works (GitHub Actions cron, cron-job.org, or your server's crontab). Calling it repeatedly is safe: each story is published once.
+
+## 11. Maintenance (free tools)
+```bash
+npm run db:size        # database size and the biggest tables (Neon's free storage is limited)
+npm run db:cleanup     # removes expired sessions and old tokens, wipes IPs after 30 days, deletes events after 90 days
+pg_dump "$DATABASE_URL" -Fc -f backup-$(date +%F).dump    # backup (keep copies outside Neon)
+```
+Run `db:cleanup` weekly. Neon's free-tier limits change: check their pricing page. This app does not get around them. No media is stored in the database.
+
+## 12. Tests
+```bash
+npm run verify         # type-check + unit tests
+```
+Nothing in this project has been run by its author yet. If a command fails, copy the full error text so it can be fixed.
+
+## 13. Troubleshooting
+| Problem | Fix |
+|---|---|
+| `DATABASE_URL is not set` | Create `.env.local` in the project folder (step 3). |
+| Migration error mentioning `channel_binding` | Delete `&channel_binding=require` from the URL. |
+| `relation "users" already exists` | You pointed at a database used by another app. Make a new database (step 2). |
+| Google says redirect URI mismatch | Add the exact `<origin>/api/auth/google/callback` in Google Cloud Console (step 8). |
+| Reset email never arrives | Check SMTP settings; the link also prints in the terminal. |
+| Home page is empty | Nothing is published yet. Follow step 7. |
+| Cannot approve or publish | You wrote the story. Use another account (by design). |
+| Site shows `localhost` links | Set `SITE_URL`, or pass the host headers through your proxy. |
+
+## 14. What is and is not built
+See `README.md`, section "Status". Also built: /verify, /polls and /daily-digest (admin: /admin/polls, /admin/digest, /admin/settings). Still to build: communities, notifications, For You ranking, the digest, live and cricket pages, the verification page, media uploads, the AI assistant, analytics dashboards on real data, SEO files, email verification, and the support and copyright case screens. `frontend-preview/index.html` shows the planned design for those screens with sample data.
+
+## 15. Step 3 additions (run after migrations)
+- Pages: `/communities`, `/live`, `/notifications`, `/me/interests`, `/support`, `/support/track`, `/short-links`, `/verify-email`, `/sitemap.xml`, `/robots.txt`.
+- Staff: `/studio/live` (live desk), `/studio/media` (media library), `/studio/new` (with the AI panel).
+- Admin: `/admin/support` (case decisions), `/admin/analytics` (dashboard), plus the existing admin pages.
+- AI assistant: leave `GEMINI_API_KEY` empty to keep it off. To turn it on, set the key in `.env.local` and set the `ai_enabled` setting to true (SQL: `update settings set value='true' where key='ai_enabled';`). Check Google's current free-tier terms: free-tier prompts may be used to improve Google's products, so do not send unpublished or confidential material while it is on the free tier.
+- Media folder: uploads go to `storage/media` (or `MEDIA_DIR`). Back this folder up with the database. Find unused files with `npm run db:cleanup` followed by `node scripts/db.mjs orphans` (add `--delete` to remove them).
+
+## 16. Backups that must include these folders
+- `storage/media`: public images (derived copies and originals). Without it, every image is lost.
+- `storage/evidence`: private copyright and legal evidence. Back it up with the same care as the database and restrict who can read the backup.
+- Database: `pg_dump` as in section 11.
+Set `MEDIA_DIR` and `EVIDENCE_DIR` to paths you back up. The image pipeline needs the `sharp` package, which `npm install` installs automatically.

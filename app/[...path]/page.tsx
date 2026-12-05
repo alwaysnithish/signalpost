@@ -1,0 +1,158 @@
+import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
+import { headers } from 'next/headers';
+import { getBySlug, type FeedItem } from '@/lib/articles';
+import { q } from '@/lib/db';
+import { sanitize } from '@/lib/sanitize';
+import { articlePath, config, formatPublicId, type Lang } from '@/lib/config';
+import { originOf } from '@/lib/site';
+import { timeAgo } from '@/lib/time';
+import ReactionBar from '@/components/ReactionBar';
+import Track from '@/components/Track';
+import Comments from '@/components/Comments';
+import ShareBar from '@/components/ShareBar';
+import ReadingProgress from '@/components/ReadingProgress';
+import FeedCard from '@/components/FeedCard';
+
+export const revalidate = 60;
+type Props = { params: { path: string[] } };
+
+function parse(path: string[]): { lang: Lang; slug: string } | null {
+  const seg = path.map((s) => decodeURIComponent(s));
+  const lang: Lang = seg[0] === 'te' ? 'te' : 'en';
+  if (seg[0] === 'te') seg.shift();
+  return seg.length === 1 ? { lang, slug: seg[0] } : null;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const p = parse(params.path);
+  const a = p && (await getBySlug(p.lang, p.slug).catch(() => null));
+  if (!a) return {};
+  const languages: Record<string, string> = { [a.lang]: articlePath(a.lang, a.slug) };
+  const other = a.langs.find((l) => l !== a.lang);
+  if (other && a.other_slug) languages[other] = articlePath(other, a.other_slug);
+  return {
+    title: a.title,
+    description: a.summary ?? undefined,
+    alternates: { canonical: articlePath(a.lang, a.slug), languages },
+    openGraph: { title: a.title, description: a.summary ?? undefined, type: 'article', locale: a.lang === 'te' ? 'te_IN' : 'en_IN', siteName: config.brand },
+  };
+}
+
+export default async function ArticlePage({ params }: Props) {
+  const p = parse(params.path);
+  if (!p) notFound();
+  const a = await getBySlug(p.lang, p.slug);
+  if (!a) notFound();
+  const other = a.langs.find((l) => l !== a.lang);
+  const text = a.body_html.replace(/<[^>]*>/g, ' ');
+  const hasBody = text.trim().length > 0;
+  const minutes = Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 200));
+  const [fixes, related, views, wm] = await Promise.all([
+    q<{ kind: string; note: string; created_at: string }>('select kind, note, created_at from article_corrections where article_id = $1::uuid order by created_at', [a.id]).catch(() => []),
+    q<FeedItem & { article_id: string }>(
+      `select x.id as article_id, x.format, t.title, t.summary, t.slug, t.lang, x.published_at,
+         (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = x.category_id) as category,
+         (select count(*) from reactions r where r.article_id = x.id)::int as reactions,
+         (select count(*) from comments c where c.article_id = x.id and c.status = 'visible')::int as comments,
+         (select count(*) from analytics_events e where e.article_id = x.id and e.kind = 'view')::int as views
+       from articles x join article_translations t on t.article_id = x.id
+       where x.category_id = (select category_id from articles where id = $1::uuid) and x.id <> $1::uuid
+         and t.lang = $2 and t.status = 'published' and x.status in ('published','corrected')
+       order by x.published_at desc limit 4`, [a.id, a.lang]).catch(() => []),
+    q<{ n: number }>("select count(*)::int as n from analytics_events where article_id = $1::uuid and kind = 'view'", [a.id]).then((r) => r[0]?.n ?? 0).catch(() => 0),
+    q<{ value: unknown }>("select value from settings where key = 'watermark_enabled'").then((r) => r[0]?.value !== false).catch(() => true),
+  ]);
+  const o = originOf(headers());
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title, description: a.summary ?? undefined,
+    datePublished: a.published_at ?? undefined, dateModified: a.updated_at, inLanguage: a.lang,
+    url: o + articlePath(a.lang, a.slug), mainEntityOfPage: o + articlePath(a.lang, a.slug),
+    publisher: { '@type': 'Organization', name: config.brand },
+  };
+  const tx = a.lang === 'te'
+    ? { fix: 'సవరణలు మరియు అప్‌డేట్‌లు', rel: 'సంబంధిత కథనాలు', missing: 'ఈ కథనం యొక్క తెలుగు వెర్షన్ ఇంకా రాయబడలేదు.', read: 'ఆంగ్ల వెర్షన్ చదవండి', corr: 'సవరణ', upd: 'అప్‌డేట్', photo: 'ఫోటో', views: 'వీక్షణలు', min: 'నిమి. చదవడం' }
+    : { fix: 'Corrections and updates', rel: 'Related stories', missing: 'The Telugu text of this story has not been written yet.', read: 'Read the English version', corr: 'Correction', upd: 'Update', photo: 'Photo', views: 'views', min: 'min read' };
+
+
+  return (
+    <div className="space-y-3">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
+      <ReadingProgress />
+
+      {/* 1. The story */}
+      <article lang={a.lang} className="glass rounded-[28px] p-5 md:p-8">
+        {a.status === 'withdrawn' && (
+          <p role="status" className="mb-4 rounded-2xl bg-[var(--soft)] p-3 text-sm">{a.lang === 'te' ? 'ఈ కథనాన్ని ప్రచురణకర్తలు ఉపసంహరించారు.' : 'This story has been withdrawn by the publisher.'}</p>
+        )}
+        <header className="flex items-center gap-3">
+          <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[var(--bl)] text-sm font-extrabold text-white">SP</span>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+            <b>{config.brand} Desk</b>
+            <span className="text-[var(--mu)]">
+              {a.published_at && timeAgo(a.published_at, a.lang)} · {minutes} {tx.min} · {views.toLocaleString(a.lang === 'te' ? 'te-IN' : 'en-IN')} {tx.views}
+            </span>
+          </div>
+        </header>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+          {a.category && <a href={`/categories/${a.category}`} className="chip">{a.category}</a>}
+          {other && a.other_slug && <a className="text-[var(--bl)] underline" hrefLang={other} href={articlePath(other, a.other_slug)}>{other === 'te' ? 'తెలుగు' : 'English'}</a>}
+          <span className="text-[var(--mu)]">{formatPublicId(a.public_id)}</span>
+        </div>
+
+        <h1 className="headline mt-3 text-[30px] font-bold leading-[1.2] md:text-[40px]">{a.title}</h1>
+        {a.summary && <p className="mt-3 text-[19px] leading-relaxed text-[var(--t2)]">{a.summary}</p>}
+
+                {a.cover_id && (
+          <figure className="mt-6">
+            <img src={`/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="w-full rounded-[20px] object-cover" />
+          </figure>
+        )}
+
+        {hasBody
+          ? <div lang={a.lang} className="article mt-6 text-[var(--t2)]" dangerouslySetInnerHTML={{ __html: sanitize(a.body_html) }} />
+          : <p className="mt-6 rounded-2xl bg-[var(--soft)] p-4">{tx.missing} {other && a.other_slug && <a className="text-[var(--bl)] underline" href={articlePath(other, a.other_slug)}>{tx.read}</a>}</p>}
+
+        {fixes.length > 0 && (
+          <section aria-label={tx.fix} className="mt-8 border-t border-[var(--line)] pt-4">
+            <h2 className="gh !p-0 mb-2">{tx.fix}</h2>
+            <ul className="space-y-2 text-sm">
+              {fixes.map((f, i) => (
+                <li key={i} className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-[var(--sf)] px-2.5 py-0.5 text-xs font-bold text-[var(--wr)]">{f.kind === 'correction' ? tx.corr : tx.upd}</span>
+                  <span className="text-[var(--t2)]">{f.note}</span>
+                  <time className="text-[var(--mu)]" dateTime={f.created_at}>{new Date(f.created_at).toLocaleDateString(a.lang === 'te' ? 'te-IN' : 'en-IN')}</time>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {a.tags?.length > 0 && (
+          <ul className="mt-6 flex flex-wrap gap-2" aria-label={a.lang === 'te' ? 'హ్యాష్‌ట్యాగ్‌లు' : 'Hashtags'}>
+            {a.tags.map((t) => <li key={t}><a href={`/search?q=${encodeURIComponent(t)}&lang=${a.lang}`} className="rounded-full bg-[var(--sf)] px-3 py-1 text-sm font-bold text-[var(--bl)] hover:underline">#{t}</a></li>)}
+          </ul>
+        )}
+
+        <div className="mt-6"><ReactionBar articleId={a.id} /></div>
+        <div className="mt-4"><ShareBar title={a.title} /></div>
+      </article>
+
+      {/* 2. Comments */}
+      <Comments articleId={a.id} />
+
+      {/* 3. Related stories, after the comments */}
+      {related.length > 0 && (
+        <section aria-labelledby="rel" className="space-y-3">
+          <h2 id="rel" className="headline px-1 text-[26px] font-bold text-[var(--bl)]">{tx.rel}</h2>
+          <ul className="space-y-4">
+            {related.map((r) => <FeedCard key={r.lang + r.slug} a={r} />)}
+          </ul>
+        </section>
+      )}
+
+      <Track articleId={a.id} />
+    </div>
+  );
+}
