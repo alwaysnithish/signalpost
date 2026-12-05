@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { articlePath } from '@/lib/config';
-import { timeAgo } from '@/lib/time';
+import TimeAgo from './TimeAgo';
 import type { FeedItem } from '@/lib/articles';
 import ActionRow from './ActionRow';
 
@@ -32,7 +32,7 @@ export default function FeedCard({ a }: { a: FeedItem }) {
       {(a.format === 'live' || a.format === 'cricket') && <span className="pulse" aria-hidden="true" />}
       <span className="tp">{LABEL[a.format] ?? 'Article'}</span>
       {a.category && <span className="chip">{a.category}</span>}
-      <time dateTime={a.published_at} className="text-[var(--mu)]">{timeAgo(a.published_at, a.lang)}</time>
+      <TimeAgo iso={a.published_at} lang={a.lang} className="text-[var(--mu)]" />
     </div>
   );
   const actions = a.article_id ? (

@@ -12,7 +12,11 @@ export default function Track({ articleId }: { articleId: string }) {
     const send = (kind: 'view' | 'read') =>
       fetch('/api/events', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
         body: JSON.stringify({ kind, article: articleId, consent, visitor: vid, ref: document.referrer }) }).catch(() => {});
-    send('view');
+    // One view per browser session per story per 30 minutes: dev double-effects, reloads and back/forward don't recount.
+    const key = `sp_v_${articleId}`;
+    let fresh = true;
+    try { const t = Number(sessionStorage.getItem(key) ?? 0); if (Date.now() - t < 30 * 60 * 1000) fresh = false; else sessionStorage.setItem(key, String(Date.now())); } catch {}
+    if (fresh) send('view');
     let done = false;
     const onScroll = () => {
       if (done) return;

@@ -12,7 +12,7 @@ export default async function Page({ params }: { params: { slug: string } }) {
   const initial = ups.map((x) => ({ ...x, id: Number(x.id) }));
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-extrabold">{ev.title}</h1>
+      <h1 className="text-[2rem]">{ev.title}</h1>
       <LiveFeed eventId={ev.id} initial={initial} status={ev.status} score={ev.score ?? {}} />
     </div>
   );

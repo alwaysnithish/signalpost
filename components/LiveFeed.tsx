@@ -1,12 +1,24 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import TimeAgo from './TimeAgo';
 
 type U = { id: number; body: string; created_at: string };
-type Score = Record<string, { name: string; score: string } | undefined>;
+type Team = { name: string; score: string; overs?: string };
+type Score = { a?: Team; b?: Team; note?: string; batting?: string };
+
+// Picks out cricket moments so the timeline reads at a glance.
+function moment(body: string): { tag: string; tone: string } | null {
+  if (/\b(wicket|bowled|lbw|caught|run[ -]?out|stumped|out!)\b/i.test(body)) return { tag: 'W', tone: 'bg-[var(--er)] text-white' };
+  if (/\b(six|sixer)\b|\b6!/i.test(body)) return { tag: '6', tone: 'bg-[var(--ok)] text-[var(--bg)]' };
+  if (/\b(four|boundary)\b|\b4!/i.test(body)) return { tag: '4', tone: 'bg-[var(--bl)] text-[var(--bg)]' };
+  if (/\b(fifty|half[- ]century|century|hundred)\b/i.test(body)) return { tag: '★', tone: 'bg-[var(--wr)] text-white' };
+  return null;
+}
 
 export default function LiveFeed({ eventId, initial, status, score }: { eventId: string; initial: U[]; status: string; score: Score }) {
   const [items, setItems] = useState<U[]>(initial);
-  const [sc, setSc] = useState<Score>(score);
+  const [fresh, setFresh] = useState<Set<number>>(new Set());
+  const [sc, setSc] = useState<Score>(score ?? {});
   const [st, setSt] = useState(status);
   const [mode, setMode] = useState<'push' | 'poll'>('push');
   const seen = useRef(new Set(initial.map((i) => i.id)));
@@ -15,10 +27,12 @@ export default function LiveFeed({ eventId, initial, status, score }: { eventId:
   useEffect(() => {
     let alive = true, es: EventSource | null = null, timer: ReturnType<typeof setTimeout> | undefined;
     const add = (list: U[]) => {
-      const fresh = list.filter((x) => !seen.current.has(x.id));
-      if (!fresh.length) return;
-      fresh.forEach((x) => { seen.current.add(x.id); last.current = Math.max(last.current, x.id); });
-      setItems((p) => [...fresh.slice().reverse(), ...p].slice(0, 200));
+      const f = list.filter((x) => !seen.current.has(x.id));
+      if (!f.length) return;
+      f.forEach((x) => { seen.current.add(x.id); last.current = Math.max(last.current, x.id); });
+      setItems((p) => [...f.slice().reverse(), ...p].slice(0, 300));
+      setFresh((p) => new Set([...p, ...f.map((x) => x.id)]));
+      setTimeout(() => setFresh((p) => { const n = new Set(p); f.forEach((x) => n.delete(x.id)); return n; }), 6000);
     };
     const poll = async () => {
       try {
@@ -42,22 +56,48 @@ export default function LiveFeed({ eventId, initial, status, score }: { eventId:
     return () => { alive = false; es?.close(); clearTimeout(timer); };
   }, [eventId]);
 
-  const teams = Object.values(sc).filter((x): x is { name: string; score: string } => !!x && !!x.name);
+  const teams = ([['a', sc.a], ['b', sc.b]] as const).filter((x): x is readonly ['a' | 'b', Team] => !!x[1]?.name);
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="glass rounded-lg p-5">
         <div className="flex items-center justify-between gap-2">
-          <span className="chip">{st === 'ended' ? 'Ended' : st === 'live' ? 'Live' : 'Upcoming'}</span>
-          <span className="text-xs text-[var(--mu)]">{mode === 'push' ? 'Live connection' : 'Updating every few seconds'}</span>
+          <span className="chip inline-flex items-center gap-1.5">{st === 'live' && <span className="pulse" aria-hidden="true" />}{st === 'ended' ? 'Ended' : st === 'live' ? 'Live' : 'Upcoming'}</span>
+          <span className="text-xs text-[var(--mu)]">{st === 'ended' ? 'Final' : mode === 'push' ? 'Updating live' : 'Refreshing every few seconds'}</span>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {teams.map((t) => <div key={t.name}><p className="text-sm text-[var(--mu)]">{t.name}</p><p className="text-3xl font-extrabold">{t.score}</p></div>)}
+        <div className="mt-3 grid grid-cols-2 gap-4">
+          {teams.map(([k, t]) => (
+            <div key={k} className={sc.batting === k && st === 'live' ? 'border-l-2 border-[var(--bl)] pl-3' : 'pl-3'}>
+              <p className="text-sm text-[var(--mu)]">{t.name}{sc.batting === k && st === 'live' && <span className="ml-1.5 text-[var(--bl)]">● batting</span>}</p>
+              <p className="headline text-[2rem] font-extrabold leading-tight">{t.score}</p>
+              {t.overs && <p className="text-sm text-[var(--t2)]">{t.overs} ov</p>}
+            </div>
+          ))}
         </div>
+        {sc.note && <p className="mt-3 border-t border-[var(--line)] pt-3 text-[15px] font-medium">{sc.note}</p>}
       </div>
-      <section className="glass rounded-lg p-4" aria-live="polite" aria-label="Updates">
-        <h2 className="gh">Updates</h2>
-        {items.length === 0 && <p className="px-2 py-2 text-[var(--mu)]">No updates yet.</p>}
-        <ul>{items.map((u) => <li key={u.id} className="border-b border-[var(--line)] px-2 py-2"><span className="text-sm text-[var(--mu)]">{new Date(u.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST</span> {u.body}</li>)}</ul>
+
+      <section aria-live="polite" aria-label="Timeline">
+        <h2 className="gh">Timeline</h2>
+        {items.length === 0 && <p className="px-2 py-2 text-[var(--mu)]">No updates yet. This page updates by itself.</p>}
+        <ol className="relative ml-2 border-l border-[var(--line)]">
+          {items.map((u) => {
+            const m = moment(u.body);
+            return (
+              <li key={u.id} className={`relative py-3 pl-6 pr-2 transition-colors duration-1000 ${fresh.has(u.id) ? 'bg-[var(--sf)]' : ''}`}>
+                <span aria-hidden="true" className={`absolute -left-[5px] top-[1.15rem] h-2.5 w-2.5 rounded-full ${m ? 'bg-[var(--bl)]' : 'bg-[var(--mu)]'} ring-4 ring-[var(--bg)]`} />
+                <p className="mb-0.5 flex items-center gap-2 text-xs text-[var(--mu)]">
+                  <TimeAgo iso={u.created_at} className="font-semibold text-[var(--t2)]" />
+                  <span>· {new Date(u.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST</span>
+                  {fresh.has(u.id) && <span className="tp">New</span>}
+                </p>
+                <p className="flex items-start gap-2 text-[16px] leading-snug">
+                  {m && <span className={`mt-0.5 grid h-5 min-w-5 place-items-center rounded px-1 text-[11px] font-bold ${m.tone}`}>{m.tag}</span>}
+                  <span>{u.body}</span>
+                </p>
+              </li>
+            );
+          })}
+        </ol>
       </section>
     </div>
   );

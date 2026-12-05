@@ -7,7 +7,8 @@ import { q } from '@/lib/db';
 import { sanitize } from '@/lib/sanitize';
 import { articlePath, config, formatPublicId, type Lang } from '@/lib/config';
 import { originOf } from '@/lib/site';
-import { timeAgo } from '@/lib/time';
+import { trending } from '@/lib/articles';
+import TimeAgo from '@/components/TimeAgo';
 import ReactionBar from '@/components/ReactionBar';
 import Track from '@/components/Track';
 import Comments from '@/components/Comments';
@@ -49,7 +50,7 @@ export default async function ArticlePage({ params }: Props) {
   const text = a.body_html.replace(/<[^>]*>/g, ' ');
   const hasBody = text.trim().length > 0;
   const minutes = Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 200));
-  const [fixes, related, views, wm] = await Promise.all([
+  const [fixes, related, views, wm, digest, siblings, hot] = await Promise.all([
     q<{ kind: string; note: string; created_at: string }>('select kind, note, created_at from article_corrections where article_id = $1::uuid order by created_at', [a.id]).catch(() => []),
     q<FeedItem & { article_id: string }>(
       `select x.id as article_id, x.format, t.title, t.summary, t.slug, t.lang, x.published_at,
@@ -63,6 +64,17 @@ export default async function ArticlePage({ params }: Props) {
        order by x.published_at desc limit 4`, [a.id, a.lang]).catch(() => []),
     q<{ n: number }>("select count(*)::int as n from analytics_events where article_id = $1::uuid and kind = 'view'", [a.id]).then((r) => r[0]?.n ?? 0).catch(() => 0),
     q<{ value: unknown }>("select value from settings where key = 'watermark_enabled'").then((r) => r[0]?.value !== false).catch(() => true),
+    // Interlinking: the digest this story appeared in, the next/previous story in its section, and what is trending.
+    q<{ d: string }>('select g.digest_date::text as d from digest_items i join digests g on g.id = i.digest_id where i.article_id = $1::uuid order by g.digest_date desc limit 1', [a.id]).then((r) => r[0]?.d ?? null).catch(() => null),
+    q<{ dir: string; title: string; slug: string; lang: Lang }>(
+      `(select 'prev' as dir, t.title, t.slug, t.lang from articles x join article_translations t on t.article_id = x.id
+          where x.category_id = (select category_id from articles where id = $1::uuid) and t.lang = $2 and t.status = 'published' and x.status in ('published','corrected')
+            and x.published_at < (select published_at from articles where id = $1::uuid) order by x.published_at desc limit 1)
+       union all
+       (select 'next', t.title, t.slug, t.lang from articles x join article_translations t on t.article_id = x.id
+          where x.category_id = (select category_id from articles where id = $1::uuid) and t.lang = $2 and t.status = 'published' and x.status in ('published','corrected')
+            and x.published_at > (select published_at from articles where id = $1::uuid) order by x.published_at asc limit 1)`, [a.id, a.lang]).catch(() => []),
+    trending(a.lang).then((r) => r.filter((x) => x.slug !== a.slug).slice(0, 5)).catch(() => [] as FeedItem[]),
   ]);
   const o = originOf(headers());
   const ld = {
@@ -86,12 +98,16 @@ export default async function ArticlePage({ params }: Props) {
         {a.status === 'withdrawn' && (
           <p role="status" className="mb-4 rounded-md bg-[var(--soft)] p-3 text-sm">{a.lang === 'te' ? 'ఈ కథనాన్ని ప్రచురణకర్తలు ఉపసంహరించారు.' : 'This story has been withdrawn by the publisher.'}</p>
         )}
+        <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-[var(--mu)]">
+          <Link href={a.lang === 'te' ? '/te' : '/'} className="hover:text-[var(--tx)] hover:underline">{a.lang === 'te' ? 'హోమ్' : 'Home'}</Link>
+          {a.category && <><span aria-hidden="true">›</span><Link href={`/categories/${a.category}`} className="hover:text-[var(--tx)] hover:underline">{a.category.replace(/-/g, ' ')}</Link></>}
+        </nav>
         <header className="flex items-center gap-3">
           <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[var(--bl)] text-sm font-extrabold text-[var(--bg)]">SP</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <b>{config.brand} Desk</b>
             <span className="text-[var(--mu)]">
-              {a.published_at && timeAgo(a.published_at, a.lang)} · {minutes} {tx.min} · {views.toLocaleString(a.lang === 'te' ? 'te-IN' : 'en-IN')} {tx.views}
+              {a.published_at && <TimeAgo iso={a.published_at} lang={a.lang} />} · {minutes} {tx.min} · {views.toLocaleString(a.lang === 'te' ? 'te-IN' : 'en-IN')} {tx.views}
             </span>
           </div>
         </header>
@@ -136,6 +152,7 @@ export default async function ArticlePage({ params }: Props) {
           </ul>
         )}
 
+        {digest && <p className="mt-6 text-sm text-[var(--mu)]">{a.lang === 'te' ? 'ఈ కథనం' : 'Featured in the'} <Link className="text-[var(--bl)] underline" href={`/daily-digest?d=${digest}${a.lang === 'te' ? '&l=te' : ''}`}>{a.lang === 'te' ? 'డైలీ డైజెస్ట్‌లో ఉంది' : 'Daily Digest'}</Link></p>}
         <div className="mt-6"><ReactionBar articleId={a.id} /></div>
         <div className="mt-4"><ShareBar title={a.title} /></div>
       </article>
@@ -153,6 +170,21 @@ export default async function ArticlePage({ params }: Props) {
         </section>
       )}
 
+      {siblings.length > 0 && (
+        <nav aria-label={a.lang === 'te' ? 'ఈ విభాగంలో' : 'In this section'} className="grid gap-3 sm:grid-cols-2">
+          {['prev', 'next'].map((dir) => { const x = siblings.find((r) => r.dir === dir); return x ? (
+            <Link key={dir} href={articlePath(x.lang, x.slug)} className={`fc block ${dir === 'next' ? 'sm:text-right' : ''}`}>
+              <span className="tp">{dir === 'prev' ? (a.lang === 'te' ? '← మునుపటి' : '← Earlier') : (a.lang === 'te' ? 'తరువాతి →' : 'Newer →')}</span>
+              <span className="headline mt-1 line-clamp-2 block text-[1.05rem] font-bold leading-snug">{x.title}</span>
+            </Link>) : <span key={dir} />; })}
+        </nav>
+      )}
+      {hot.length > 0 && (
+        <section aria-labelledby="hot" className="panel">
+          <h2 id="hot" className="gh">{a.lang === 'te' ? 'ట్రెండింగ్' : 'Trending now'}</h2>
+          {hot.map((h) => <Link key={h.lang + h.slug} href={articlePath(h.lang, h.slug)} className="rl text-[15px]"><span className="line-clamp-2">{h.title}</span></Link>)}
+        </section>
+      )}
       <Track articleId={a.id} />
     </div>
   );

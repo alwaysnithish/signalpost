@@ -12,6 +12,11 @@ export async function POST(req: NextRequest) {
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || '0.0.0.0';
   const h = createHash('sha256').update(ip + (process.env.IP_HASH_SALT ?? '')).digest('hex').slice(0, 32);
   if (!(await allow(`ev:${h}`, 120, 60))) return NextResponse.json({ error: 'Too many events.' }, { status: 429 });
+  const ua = req.headers.get('user-agent') ?? '';
+  const dk = createHash('sha256').update(ip + '|' + ua + (process.env.IP_HASH_SALT ?? '')).digest('hex').slice(0, 24);
+  const article0 = typeof b.article === 'string' && /^[0-9a-f-]{36}$/.test(b.article) ? b.article : null;
+  // Server-side guard: the same reader counts once per story per 30 minutes (views and reads separately).
+  if (article0 && b.kind !== 'share' && !(await allow(`dup:${b.kind}:${article0}:${dk}`, 1, 1800))) return NextResponse.json({ ok: true, duplicate: true });
   const consent = b.consent === true; // declined = anonymous counts only: no visitor id, no IP fields
   const article = typeof b.article === 'string' && /^[0-9a-f-]{36}$/.test(b.article) ? b.article : null;
   await q(

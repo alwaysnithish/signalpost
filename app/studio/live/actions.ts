@@ -33,9 +33,12 @@ export async function setScore(fd: FormData) {
   if (!can(u.roles, 'live.manage')) return;
   const id = String(fd.get('id') ?? '');
   if (!UUID.test(id)) return;
+  const bat = String(fd.get('batting') ?? '');
   const score = {
-    a: { name: clean(fd.get('a_name')), score: clean(fd.get('a_score')) },
-    b: { name: clean(fd.get('b_name')), score: clean(fd.get('b_score')) },
+    a: { name: clean(fd.get('a_name')), score: clean(fd.get('a_score')), overs: clean(fd.get('a_overs'), 10) },
+    b: { name: clean(fd.get('b_name')), score: clean(fd.get('b_score')), overs: clean(fd.get('b_overs'), 10) },
+    note: clean(fd.get('note'), 120),
+    batting: bat === 'a' || bat === 'b' ? bat : '',
   };
   await q('update live_events set score = $2::jsonb where id = $1::uuid', [id, JSON.stringify(score)]);
   back();

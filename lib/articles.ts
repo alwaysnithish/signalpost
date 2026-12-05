@@ -44,16 +44,43 @@ export const search = (term: string, lang: Lang) => q<FeedItem>(
 export const activeCategories = () => q<{ id: number; slug: string; name_en: string; name_te: string }>(
   'select id, slug, name_en, name_te from categories where active order by sort_order');
 
-/** Personalised feed: the reader's interest categories first, at most 4 stories per category (diversity). */
-export const forYou = (lang: Lang, userId: string, fmt?: string) => q<FeedItem>(
-  `select * from (
-     select a.id as article_id, a.format, a.cover_media_id as cover_id, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
-       ((select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view') + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1) / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.5) as score, t.title, t.summary, t.slug, t.lang, a.published_at,
-       (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category,
-       exists (select 1 from user_interests ui where ui.user_id = $2::uuid and ui.category_id = a.category_id) as interest,
-       row_number() over (partition by a.category_id order by a.published_at desc) as rn
-     from article_translations t join articles a on a.id = t.article_id
-     where t.lang = $1 and t.status = 'published' and a.status in ('published','corrected')
-       and ($3::text is null or a.format = $3) and a.published_at > now() - interval '14 days') x
-   where x.rn <= 4
-   order by x.interest desc, x.score desc, x.published_at desc limit 30`, [lang, userId, fmt ?? null]);
+/**
+ * Ranked feeds. Score = engagement / age^1.35, where engagement weighs reads (2x) and reactions (3x) above views,
+ * comments 2x. "For you" multiplies by how much the reader's own behaviour (likes, saves, comments, chosen interests)
+ * favours the story's category, then a diversity step down-weights the 2nd, 3rd... story of the same category.
+ */
+const RANKED = `
+  with eng as (
+    select a.id,
+      count(*) filter (where e.kind = 'view') as v, count(*) filter (where e.kind = 'read') as rd
+    from articles a left join analytics_events e on e.article_id = a.id and e.at > now() - interval '72 hours'
+    where a.status in ('published','corrected') and a.published_at > now() - make_interval(days => $4::int)
+    group by a.id
+  ), aff as (
+    select category_id, sum(w)::float as w from (
+      select a.category_id, 3 as w from reactions r join articles a on a.id = r.article_id where r.user_id = $2::uuid and r.created_at > now() - interval '60 days'
+      union all select a.category_id, 4 from saves s join articles a on a.id = s.article_id where s.user_id = $2::uuid and s.created_at > now() - interval '60 days'
+      union all select a.category_id, 2 from comments c join articles a on a.id = c.article_id where c.user_id = $2::uuid and c.status = 'visible' and c.created_at > now() - interval '60 days'
+      union all select ui.category_id, 5 from user_interests ui where ui.user_id = $2::uuid
+    ) z group by category_id
+  ), mx as (select greatest(max(w), 1) as m from aff),
+  scored as (
+    select a.id as article_id, a.format, a.cover_media_id as cover_id, a.category_id, a.published_at, t.title, t.summary, t.slug, t.lang,
+      (select count(*) from reactions r where r.article_id = a.id)::int as reactions,
+      (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments,
+      (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
+      (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category,
+      ((eng.v + 2 * eng.rd + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1)
+        / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.35))
+        * (1 + 1.5 * coalesce((select w from aff where aff.category_id = a.category_id), 0) / (select m from mx)) as base
+    from article_translations t join articles a on a.id = t.article_id join eng on eng.id = a.id
+    where t.lang = $1 and t.status = 'published' and ($3::text is null or a.format = $3)
+  ), diverse as (
+    select *, row_number() over (partition by category_id order by base desc) as rn from scored
+  )
+  select article_id, format, cover_id, published_at, title, summary, slug, lang, reactions, comments, views, category, base / (1 + 0.4 * (rn - 1)) as score
+  from diverse order by score desc, published_at desc limit 30`;
+
+export const forYou = (lang: Lang, userId: string, fmt?: string) => q<FeedItem>(RANKED, [lang, userId, fmt ?? null, 14]);
+/** What is hot right now for everyone: last 3 days, no personal weighting. */
+export const trending = (lang: Lang, fmt?: string) => q<FeedItem>(RANKED, [lang, null, fmt ?? null, 3]);
