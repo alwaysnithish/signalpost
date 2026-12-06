@@ -161,7 +161,7 @@ export default async function Studio({ searchParams }: { searchParams: { tab?: s
   } else if (tab === 'editor') {
     body = <Card title="Review queue"><List rows={all.filter((r) => r.status === 'review')} u={u} empty="Nothing waiting for review." /></Card>;
   } else if (tab === 'publisher') {
-    body = <Card title="Ready to publish"><List rows={all.filter((r) => r.status === 'approved' || r.status === 'scheduled')} u={u} empty="Nothing approved or scheduled." /></Card>;
+    body = <div className="space-y-3"><div className="flex gap-2 text-sm font-semibold"><Link href="/studio/live" className="rounded-md border border-[var(--line)] px-4 py-2 hover:bg-[var(--sf)]">Live desk</Link><Link href="/studio/breaking" className="rounded-md border border-[var(--line)] px-4 py-2 hover:bg-[var(--sf)]">Breaking alerts</Link></div><Card title="Ready to publish"><List rows={all.filter((r) => r.status === 'approved' || r.status === 'scheduled')} u={u} empty="Nothing approved or scheduled." /></Card></div>;
   } else if (tab === 'admin') {
     const log = await q<{ action: string; email: string | null; created_at: string }>(
       'select a.action, usr.email, a.created_at from audit_logs a left join users usr on usr.id = a.actor_id order by a.id desc limit 15').catch(() => []);
