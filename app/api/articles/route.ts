@@ -14,8 +14,8 @@ export async function POST(req: NextRequest) {
   try {
     const r = await q<{ article_id: string }>(
       `with a as (insert into articles(category_id, format, author_id, cover_media_id) values ($1, $2, $3, $4::uuid) returning id)
-       insert into article_translations(article_id, lang, slug, title, summary, body_html, seo_description, tags)
-       select a.id, t->>'lang', t->>'slug', t->>'title', t->>'summary', t->>'body_html', t->>'seo',
+       insert into article_translations(article_id, lang, slug, title, summary, body_html, seo_description, seo_title, og_media_id, tags)
+       select a.id, t->>'lang', t->>'slug', t->>'title', t->>'summary', t->>'body_html', t->>'seo', nullif(t->>'seo_title',''), nullif(t->>'og_id','')::uuid,
          coalesce((select array_agg(x) from jsonb_array_elements_text(t->'tags') x), '{}') from a, jsonb_array_elements($5::jsonb) t
        returning article_id`,
       [parsed.category_id, parsed.format, u.id, parsed.cover_id, JSON.stringify(parsed.translations)]);

@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 
-type P = { id: string; question: string; closes_at: string | null; closed: boolean; options: { id: number; label: string; votes: number }[]; mine: number | null };
+type P = { id: string; public_id?: number; question: string; closes_at: string | null; closed: boolean; options: { id: number; label: string; votes: number }[]; mine: number | null };
 
-export default function PollList() {
+export default function PollList({ only }: { only?: string }) {
   const [polls, setPolls] = useState<P[] | null>(null), [signedIn, setSignedIn] = useState(false), [msg, setMsg] = useState('');
-  const load = useCallback(() => fetch('/api/polls').then((r) => r.json()).then((j) => { setPolls(j.polls); setSignedIn(j.signedIn); }).catch(() => setMsg('Polls could not load.')), []);
+  const load = useCallback(() => fetch('/api/polls').then((r) => r.json()).then((j) => { setPolls(only ? (j.polls as P[]).filter((x) => String(x.public_id) === only) : j.polls); setSignedIn(j.signedIn); }).catch(() => setMsg('Polls could not load.')), []);
   useEffect(() => { load(); }, [load]);
   async function vote(poll_id: string, option_id: number) {
     if (!signedIn) { location.href = '/login'; return; }
@@ -23,6 +23,7 @@ export default function PollList() {
         return (
           <section key={p.id} className="fc" aria-label={p.question}>
             <h2 className="headline mb-2 text-lg font-bold">{p.question}</h2>
+            {p.public_id && <button type="button" className="mb-2 text-xs font-semibold text-[var(--mu)] underline" onClick={() => navigator.clipboard?.writeText(`${location.origin}/s/P${p.public_id!.toString(36)}`)}>Copy link</button>}
             {p.options.map((o) => {
               const pc = total ? Math.round((o.votes / total) * 100) : 0;
               return showResults ? (

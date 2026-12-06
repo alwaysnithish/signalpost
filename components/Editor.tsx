@@ -1,72 +1,136 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeSlug, validateSlug } from '@/lib/slug';
+import { firstMedia } from '@/lib/cover';
+import ImageEditor from './ImageEditor';
+import VideoTools from './VideoTools';
+import VideoGuard from './VideoGuard';
 
 type Lang = 'en' | 'te';
-type Tr = { title: string; slug: string; summary: string; seo: string; body: string; tags: string };
+type Tr = { title: string; slug: string; summary: string; seo: string; seoTitle: string; og: string | null; body: string; tags: string };
 export type EditorInit = { cover_id?: string | null;id: string; category_id: number; format: string; translations: { lang: Lang; slug: string; title: string; summary: string | null; body_html: string; seo_description: string | null; tags?: string[] }[] };
 type Cat = { id: number; slug: string; name_en: string };
 type Mode = 'write' | 'html' | 'preview';
-type Dlg = { kind: 'image' | 'video' | 'embed' };
+type Dlg = { kind: 'image' | 'video' | 'embed' | 'file' | 'link'; text?: string; url?: string };
 
 const FORMATS: [string, string][] = [['article', 'Article'], ['short', 'Short post'], ['image', 'Photo story'], ['video', 'Video'], ['digest', 'Digest'], ['live', 'Live'], ['cricket', 'Cricket'], ['locality', 'Local'], ['poll', 'Poll']];
 const H = { 'content-type': 'application/json' };
 const MAP: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => MAP[c]);
-const blank = (): Tr => ({ title: '', slug: '', summary: '', seo: '', body: '', tags: '' });
+const blank = (): Tr => ({ title: '', slug: '', summary: '', seo: '', seoTitle: '', og: null, body: '', tags: '' });
 const youtubeId = (u: string) => u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?(?:[^#]*&)?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1] ?? null;
 const figure = (align: string, inner: string, caption: string) => `<figure class="${align}">${inner}${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
 
 function fromInit(i?: EditorInit) {
   const tr: Record<Lang, Tr> = { en: blank(), te: blank() };
-  i?.translations.forEach((t) => { tr[t.lang] = { title: t.title, slug: t.slug, summary: t.summary ?? '', seo: t.seo_description ?? '', body: t.body_html, tags: (t.tags ?? []).join(', ') }; });
+  i?.translations.forEach((t) => { tr[t.lang] = { title: t.title, slug: t.slug, summary: t.summary ?? '', seo: t.seo_description ?? '', seoTitle: (t as any).seo_title ?? '', og: (t as any).og_media_id ?? null, body: t.body_html, tags: (t.tags ?? []).join(', ') }; });
 return { id: i?.id ?? null as string | null, category: i ? String(i.category_id) : '', format: i?.format ?? 'article', cover: i?.cover_id ?? null as string | null, tr };
 }
 type S = ReturnType<typeof fromInit>;
 
+const fmtBytes = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+async function upload(file: File, extra: Record<string, string> = {}) {
+  const fd = new FormData(); fd.append('file', file); Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
+  const r = await fetch('/api/media', { method: 'POST', body: fd }); const j = await r.json().catch(() => ({}));
+  return r.ok ? { ok: true as const, ...j } : { ok: false as const, error: (j.error as string) ?? 'Upload failed.' };
+}
+
 function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (html: string) => void; onCancel: () => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [alt, setAlt] = useState(''), [cap, setCap] = useState(''), [align, setAlign] = useState(''), [url, setUrl] = useState('');
-  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const [file, setFile] = useState<File | null>(null), [poster, setPoster] = useState<File | null>(null);
+  const [alt, setAlt] = useState(''), [cap, setCap] = useState(''), [align, setAlign] = useState(''), [url, setUrl] = useState(''), [name, setName] = useState('');
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [tool, setTool] = useState<'image' | 'video' | null>(null);
+  const raster = !!file && /^image\/(jpeg|png|webp)$/.test(file.type);
+  function pick(f: File | null) {
+    setFile(f); setPoster(null); setErr('');
+    if (f && kind === 'file') setName(f.name.replace(/\.[^.]+$/, ''));
+    if (f && kind === 'video') setTool('video'); // trim, compress and thumbnail first
+  }
   async function go() {
     setErr('');
     if (kind === 'embed') {
       const u = url.trim(), id = youtubeId(u);
       if (id) { onDone(figure(align, `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(cap || 'Video')}" loading="lazy" allowfullscreen></iframe>`, cap)); return; }
-      if (/^https:\/\//.test(u)) { onDone(`<figure class="linkcard"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(u)}</a></figure>`); return; }
-      setErr('Paste a full https:// link. YouTube videos play inside the story; other links appear as a link card.');
-      return;
+      setErr('Paste a YouTube link. For any other web address use the Link button, which can show a preview card.'); return;
     }
     if (!file) { setErr('Choose a file first.'); return; }
     if (kind === 'image' && !alt.trim()) { setErr('Add alt text that describes the image.'); return; }
     setBusy(true);
-    const fd = new FormData();
-    fd.append('file', file); fd.append('alt', alt);
-    const r = await fetch('/api/media', { method: 'POST', body: fd });
-    const j = await r.json().catch(() => ({}));
+    if (kind === 'video') {
+      let pid: string | undefined, purl = '';
+      if (poster) { const p = await upload(poster, { alt: 'Video thumbnail' }); if (p.ok) { pid = p.id; purl = p.url; } }
+      const r = await upload(file, pid ? { poster_id: pid } : {});
+      setBusy(false);
+      if (!r.ok) { setErr(r.error); return; }
+      onDone(figure(align, `<video controls playsinline preload="metadata" src="${r.url}"${purl ? ` poster="${purl}?w=800"` : ''}></video>`, cap)); return;
+    }
+    const r = await upload(file, kind === 'image' ? { alt } : { filename: file.name });
     setBusy(false);
-    if (!r.ok) { setErr(j.error ?? 'Upload failed.'); return; }
-    onDone(kind === 'image'
-      ? figure(align, `<img src="${j.url}" alt="${esc(alt)}" loading="lazy">`, cap)
-      : figure(align, `<video controls playsinline preload="metadata" src="${j.url}"></video>`, cap));
+    if (!r.ok) { setErr(r.error); return; }
+    if (kind === 'image') onDone(figure(align, `<img src="${r.url}" alt="${esc(alt)}" loading="lazy">`, cap));
+    else onDone(`<figure class="doc"><a href="${r.url}">${esc(name.trim() || file.name)}</a><figcaption>${esc(file.name.split('.').pop()!.toUpperCase())} · ${fmtBytes(file.size)} · download</figcaption></figure>`);
   }
   const field = 'w-full rounded-md border border-[var(--line)] px-4 py-2';
+  const accept = kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif,image/svg+xml,.svg' : kind === 'video' ? 'video/mp4,video/webm' : '.pdf,.doc,.docx,.xlsx,.pptx';
+  const title = { image: 'Insert image', video: 'Insert video', embed: 'Insert YouTube video', file: 'Attach a document', link: '' }[kind];
   return (
-    <div role="dialog" aria-modal="true" aria-label={kind} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-lg p-5 shadow-2xl">
-      <h2 className="gh !p-0">{kind === 'image' ? 'Insert image' : kind === 'video' ? 'Insert video' : 'Insert embed'}</h2>
-      {kind === 'embed'
-        ? <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" aria-label="Link" className={field} />
-        : <input type="file" accept={kind === 'image' ? 'image/jpeg,image/png,image/webp' : 'video/mp4,video/webm'} onChange={(e) => setFile(e.target.files?.[0] ?? null)} aria-label="File" className="block w-full text-sm" />}
-      {kind === 'image' && <input value={alt} onChange={(e) => setAlt(e.target.value)} maxLength={200} placeholder="Alt text (describe the image)" aria-label="Alt text" className={field} />}
-      <input value={cap} onChange={(e) => setCap(e.target.value)} maxLength={300} placeholder="Caption (optional)" aria-label="Caption" className={field} />
-      <select value={align} onChange={(e) => setAlign(e.target.value)} aria-label="Width" className={field}>
-        <option value="">Normal width</option><option value="wide">Wide</option><option value="full">Full width</option>
-      </select>
-      {kind === 'video' && <p className="text-xs text-[var(--mu)]">MP4 or WebM, up to the site limit. Videos are stored as uploaded.</p>}
+    <>
+      <div role="dialog" aria-modal="true" aria-label={title} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-lg p-5 shadow-2xl">
+        <h2 className="gh !p-0">{title}</h2>
+        {kind === 'embed'
+          ? <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube link" className={field} />
+          : <input type="file" accept={accept} onChange={(e) => pick(e.target.files?.[0] ?? null)} aria-label="File" className="block w-full text-sm" />}
+        {kind === 'image' && <input value={alt} onChange={(e) => setAlt(e.target.value)} maxLength={200} placeholder="Alt text (describe the image)" aria-label="Alt text" className={field} />}
+        {kind === 'image' && raster && <button type="button" onClick={() => setTool('image')} className="rounded-md border border-[var(--line)] px-3 py-1.5 text-sm font-semibold hover:bg-[var(--sf)]">Edit image: crop, rotate, filters, resize</button>}
+        {kind === 'video' && file && <button type="button" onClick={() => setTool('video')} className="rounded-md border border-[var(--line)] px-3 py-1.5 text-sm font-semibold hover:bg-[var(--sf)]">Edit video: trim, compress, thumbnail</button>}
+        {kind === 'file' && <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="Link text, e.g. Read the full report" aria-label="Link text" className={field} />}
+        {kind !== 'file' && <input value={cap} onChange={(e) => setCap(e.target.value)} maxLength={300} placeholder="Caption (optional)" aria-label="Caption" className={field} />}
+        {kind !== 'file' && <select value={align} onChange={(e) => setAlign(e.target.value)} aria-label="Width" className={field}><option value="">Normal width</option><option value="wide">Wide</option><option value="full">Full width</option></select>}
+        <p className="text-xs text-[var(--mu)]">
+          {kind === 'image' && 'JPG, PNG, WebP, GIF or SVG (cleaned for safety). Optimized copies are made automatically. The first image in a post becomes its cover.'}
+          {kind === 'video' && 'MP4 or WebM. Readers see it in a player without a download button. The thumbnail becomes the cover if the post has no image.'}
+          {kind === 'file' && 'PDF, DOC, DOCX, XLSX or PPTX, up to 15 MB. Readers get a download link.'}
+        </p>
+        {err && <p role="alert" className="text-sm">{err}</p>}
+        <div className="flex gap-2">
+          <button type="button" onClick={go} disabled={busy} className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? 'Uploading…' : 'Insert'}</button>
+          <button type="button" onClick={onCancel} className="rounded-md border border-[var(--line)] px-5 py-2">Cancel</button>
+        </div>
+      </div>
+      {tool === 'image' && file && <ImageEditor file={file} onCancel={() => setTool(null)} onDone={(f) => { setFile(f); setTool(null); }} />}
+      {tool === 'video' && file && <VideoTools file={file} onCancel={() => setTool(null)} onDone={(v, p) => { setFile(v); setPoster(p); setTool(null); }} />}
+    </>
+  );
+}
+
+// Direct link insertion: any web address, with the text the reader sees, optionally as a preview card.
+function LinkDialog({ initialText, initialUrl, onDone, onCancel }: { initialText: string; initialUrl: string; onDone: (html: string) => void; onCancel: () => void }) {
+  const [url, setUrl] = useState(initialUrl), [text, setText] = useState(initialText), [card, setCard] = useState(false), [tab, setTab] = useState(true);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const field = 'w-full rounded-md border border-[var(--line)] px-4 py-2';
+  async function go() {
+    setErr('');
+    const u = url.trim().replace(/^(?!https?:\/\/|mailto:)(www\.|[\w-]+\.[a-z]{2,}\b)/i, 'https://$1');
+    if (!/^(https?:\/\/[^\s]+\.[^\s]+|mailto:[^\s@]+@[^\s@]+)$/i.test(u)) { setErr('Enter a full web address, like https://example.com/report.pdf'); return; }
+    const shown = text.trim(), rel = 'noopener noreferrer nofollow', tgt = tab && !u.startsWith('mailto:') ? ' target="_blank"' : '';
+    if (!card) { onDone(`<a href="${esc(u)}"${tgt} rel="${rel}">${esc(shown || u.replace(/^https?:\/\/(www\.)?/, ''))}</a>`); return; }
+    setBusy(true);
+    const r = await fetch(`/api/link-preview?url=${encodeURIComponent(u)}`).then((x) => x.json()).catch(() => ({}));
+    setBusy(false);
+    const pv = r.preview as { title: string; description: string; site: string } | null | undefined;
+    const title = shown || pv?.title || u;
+    onDone(`<figure class="linkcard"><a href="${esc(u)}" target="_blank" rel="${rel}"><strong>${esc(title)}</strong>${pv?.description ? `<br>${esc(pv.description)}` : ''}<br><em>${esc(pv?.site ?? new URL(u).hostname.replace(/^www\./, ''))}</em></a></figure>`);
+  }
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Insert link" className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-lg p-5 shadow-2xl">
+      <h2 className="gh !p-0">Insert link</h2>
+      <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/report.pdf" aria-label="Link address" autoFocus className={field} />
+      <input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="Link text, e.g. Read the full report" aria-label="Link text" className={field} />
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tab} onChange={(e) => setTab(e.target.checked)} /> Open in a new tab</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={card} onChange={(e) => setCard(e.target.checked)} /> Show as a preview card (title and description fetched from the page)</label>
       {err && <p role="alert" className="text-sm">{err}</p>}
       <div className="flex gap-2">
-        <button type="button" onClick={go} disabled={busy} className="rounded-full bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? 'Uploading…' : 'Insert'}</button>
-        <button type="button" onClick={onCancel} className="rounded-full border border-[var(--line)] px-5 py-2">Cancel</button>
+        <button type="button" onClick={go} disabled={busy} className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? 'Getting preview…' : 'Insert'}</button>
+        <button type="button" onClick={onCancel} className="rounded-md border border-[var(--line)] px-5 py-2">Cancel</button>
       </div>
     </div>
   );
@@ -80,6 +144,9 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
   const [status, setStatus] = useState(initial ? 'Saved' : 'Not saved yet');
   const [dirty, setDirty] = useState(false);
   const [dlg, setDlg] = useState<Dlg | null>(null);
+  const [host, setHost] = useState('');
+  useEffect(() => setHost(location.host), []);
+  const [pickImg, setPickImg] = useState<{ file: File; target: 'cover' | 'og' } | null>(null);
   const [revs, setRevs] = useState<{ id: number; created_at: string; title: string | null }[] | null>(null);
   const [preview, setPreview] = useState('');
   const [tb, setTb] = useState<{ x: number; y: number } | null>(null);
@@ -91,6 +158,17 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
   sRef.current = s;
 
   const cur = s.tr[lang];
+  const autoM = firstMedia(cur.body) ?? firstMedia(s.tr.en.body) ?? firstMedia(s.tr.te.body);
+  const autoId = autoM ? (autoM.kind === 'image' ? autoM.id : autoM.poster) : null;
+  const coverSrc = s.cover ? `/media/${s.cover}?w=800` : autoId ? `/media/${autoId}?w=800` : null;
+  const shareId = cur.og ?? s.cover ?? autoId;
+  async function afterEdit(f: File) {
+    const t = pickImg!.target; setPickImg(null); setStatus('Uploading image…');
+    const r = await upload(f, { alt: '' });
+    if (!r.ok) { setStatus(r.error); return; }
+    if (t === 'cover') { setS((p) => ({ ...p, cover: r.id })); setDirty(true); } else update({ og: r.id });
+    setStatus('Image ready. Save to keep it.');
+  }
   const update = (patch: Partial<Tr>) => { setS((p) => ({ ...p, tr: { ...p.tr, [lang]: { ...p.tr[lang], ...patch } } })); setDirty(true); };
   const onBodyInput = () => { if (body.current) update({ body: body.current.innerHTML }); };
 
@@ -127,7 +205,14 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
   }, [mode, lang]);
 
   const fmt = (cmd: string, v?: string) => { body.current?.focus(); document.execCommand(cmd, false, v); onBodyInput(); };
-  const link = () => { const u = prompt('Link address (https://…)'); if (u && /^https?:\/\//.test(u)) fmt('createLink', u); };
+  const link = () => { setDlg({ kind: 'link', text: savedRange.current?.toString() ?? '' }); };
+  const onPaste = (e: React.ClipboardEvent) => {
+    const t = e.clipboardData.getData('text/plain').trim();
+    if (!/^https?:\/\/[^\s]+$/.test(t)) return; // a pasted web address becomes a link (with the selected text, or after a short prompt)
+    e.preventDefault();
+    const sel = savedRange.current?.toString() ?? '';
+    if (sel) insertHtml(`<a href="${esc(t)}" target="_blank" rel="noopener noreferrer nofollow">${esc(sel)}</a>`); else setDlg({ kind: 'link', url: t, text: '' });
+  };
   const insertHtml = (html: string) => {
     const el = body.current;
     if (!el) return;
@@ -144,7 +229,7 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
     if (!cs.category) { setStatus('Choose a category to save'); return; }
     const trs = (['en', 'te'] as Lang[]).filter((l) => cs.tr[l].title.trim()).map((l) => ({
       lang: l, title: cs.tr[l].title, slug: cs.tr[l].slug || normalizeSlug(cs.tr[l].title),
-      summary: cs.tr[l].summary, seo: cs.tr[l].seo, body_html: cs.tr[l].body, tags: cs.tr[l].tags.split(',').map((x) => x.trim()).filter(Boolean),
+      summary: cs.tr[l].summary, seo: cs.tr[l].seo, seo_title: cs.tr[l].seoTitle, og_id: cs.tr[l].og, body_html: cs.tr[l].body, tags: cs.tr[l].tags.split(',').map((x) => x.trim()).filter(Boolean),
     }));
     if (!trs.length) { setStatus('Add a title to save'); return; }
     setStatus('Saving…');
@@ -189,7 +274,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
     if (!r.ok) { setStatus(j.error ?? 'Could not restore'); return; }
     const snap = j.snapshot as { category_id: number; format: string; translations: { lang: Lang; slug: string; title: string; summary: string | null; body_html: string; seo: string | null; tags?: string[] }[] };
     const tr: Record<Lang, Tr> = { en: blank(), te: blank() };
-    snap.translations.forEach((t) => { tr[t.lang] = { title: t.title, slug: t.slug, summary: t.summary ?? '', seo: t.seo ?? '', body: t.body_html, tags: (t.tags ?? []).join(', ') }; });
+    snap.translations.forEach((t) => { tr[t.lang] = { title: t.title, slug: t.slug, summary: t.summary ?? '', seo: t.seo ?? '', seoTitle: sRef.current.tr[t.lang].seoTitle, og: sRef.current.tr[t.lang].og, body: t.body_html, tags: (t.tags ?? []).join(', ') }; });
     setS((p) => ({ ...p, category: String(snap.category_id), format: snap.format, tr }));
     setDirty(true);
     setRevs(null);
@@ -221,24 +306,14 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
         <button className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-[var(--bg)]" onClick={() => save()}>Save</button>
       </div>
       <div className="glass flex flex-wrap items-center gap-3 rounded-md p-3">
-        <span className="text-sm font-semibold">Cover image</span>
-        {s.cover
-          ? <img src={`/media/${s.cover}?w=800`} alt="" className="h-16 w-24 rounded-xl object-cover" />
-          : <span className="text-sm text-[var(--mu)]">None. Stories without a cover show no picture.</span>}
-        <label className="cursor-pointer rounded-full border border-[var(--line)] px-3 py-1 text-sm font-semibold hover:bg-[var(--sf)]">
-          Upload
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              const fd = new FormData();
-              fd.append('file', f);
-              const r = await fetch('/api/media', { method: 'POST', body: fd });
-              const j = await r.json().catch(() => ({}));
-              if (r.ok) { setS((p) => ({ ...p, cover: j.id })); setDirty(true); } else setStatus(j.error ?? 'Upload failed.');
-            }} />
+        <span className="text-sm font-semibold">Cover</span>
+        {coverSrc ? <img src={coverSrc} alt="" className="h-16 w-24 rounded object-cover" /> : null}
+        <span className="min-w-0 flex-1 text-sm text-[var(--mu)]">{s.cover ? 'Custom cover.' : coverSrc ? 'Automatic: the first image or video in the post.' : 'Add an image or video to the post and it becomes the cover. No separate upload needed.'}</span>
+        <label className="cursor-pointer rounded-md border border-[var(--line)] px-3 py-1 text-sm font-semibold hover:bg-[var(--sf)]">
+          Choose a different cover
+          <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPickImg({ file: f, target: 'cover' }); }} />
         </label>
-        {s.cover && <button type="button" className="text-sm text-[var(--er)] underline" onClick={() => { setS((p) => ({ ...p, cover: null })); setDirty(true); }}>Remove</button>}
+        {s.cover && <button type="button" className="text-sm text-[var(--er)] underline" onClick={() => { setS((p) => ({ ...p, cover: null })); setDirty(true); }}>Use automatic</button>}
       </div>
       <div className="glass grid gap-2 rounded-md p-3 sm:grid-cols-2">
         <label className="text-sm font-semibold">Category
@@ -267,7 +342,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
           <div ref={wrap} className="relative">
             {(!cur.body || cur.body === '<br>') && <p className="mb-2 text-sm text-[var(--mu)]">Start writing. Select text for formatting, or press + on an empty line to add an image, video, embed, table or divider.</p>}
             <div ref={body} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={`Story text (${lang})`} lang={lang}
-              onInput={onBodyInput} onBlur={onBodyInput}
+              onInput={onBodyInput} onBlur={onBodyInput} onPaste={onPaste}
               className="article min-h-[360px] text-[1.2rem] leading-[1.8] outline-none" />
             {tb && (
               <div role="toolbar" aria-label="Formatting" className="glass absolute z-20 flex -translate-x-1/2 gap-0.5 rounded-full p-1 shadow-xl" style={{ left: tb.x, top: tb.y }}
@@ -286,7 +361,9 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                 <div className="glass flex gap-1 rounded-full p-1">
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'image' })}>Image</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'video' })}>Video</button>
-                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'embed' })}>Embed</button>
+                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'embed' })}>YouTube</button>
+                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'file' })}>File</button>
+                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<table><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>')}>Table</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<hr>')}>Divider</button>
                   <button type="button" className={tool} onClick={() => { body.current?.focus(); document.execCommand('insertUnorderedList'); onBodyInput(); }}>List</button>
@@ -305,7 +382,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
           <div className={device === 'mobile' ? 'mx-auto max-w-[390px] rounded-[28px] border-8 border-[var(--line)] p-4' : ''}>
             <h1 lang={lang} className="headline mb-2 text-3xl font-extrabold">{cur.title || (lang === 'te' ? 'శీర్షిక' : 'Untitled')}</h1>
             {cur.summary && <p className="mb-4 text-[var(--t2)]">{cur.summary}</p>}
-            <div lang={lang} className="article" dangerouslySetInnerHTML={{ __html: preview }} />
+            <div lang={lang} className="article" dangerouslySetInnerHTML={{ __html: preview }} /><VideoGuard key={preview} />
           </div>
         )}
 
@@ -318,14 +395,32 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
             <label className="text-sm font-semibold">Hashtags (comma separated, up to 8)
               <input value={cur.tags} onChange={(e) => update({ tags: e.target.value })} lang={lang} placeholder="budget, telangana, economy" className={field + ' mt-1'} />
             </label>
-            <label className="text-sm font-semibold">Search description ({cur.seo.length}/160)
-              <textarea value={cur.seo} onChange={(e) => update({ seo: e.target.value.slice(0, 320) })} rows={2} lang={lang} className={field + ' mt-1'} />
-            </label>
+            <div className="md:col-span-2 space-y-3 rounded-md border border-[var(--line)] p-4">
+              <h3 className="gh !p-0">Search and social sharing</h3>
+              <p className="text-xs text-[var(--mu)]">Used by Google, WhatsApp, Facebook, Telegram and X. Leave blank to use the headline, summary and first image automatically.</p>
+              <label className="block text-sm font-semibold">Sharing title ({cur.seoTitle.length}/120)
+                <input value={cur.seoTitle} onChange={(e) => update({ seoTitle: e.target.value.slice(0, 120) })} lang={lang} placeholder={cur.title || 'Defaults to the headline'} className={field + ' mt-1'} /></label>
+              <label className="block text-sm font-semibold">Sharing description ({cur.seo.length}/160 recommended)
+                <textarea value={cur.seo} onChange={(e) => update({ seo: e.target.value.slice(0, 320) })} rows={2} lang={lang} placeholder={cur.summary || 'Defaults to the summary'} className={field + ' mt-1'} /></label>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-semibold">Sharing image</span>
+                <label className="cursor-pointer rounded-md border border-[var(--line)] px-3 py-1 font-semibold hover:bg-[var(--sf)]">Upload and crop
+                  <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPickImg({ file: f, target: 'og' }); }} /></label>
+                {cur.og && <button type="button" className="text-[var(--er)] underline" onClick={() => update({ og: null })}>Use automatic</button>}
+                <span className="text-xs text-[var(--mu)]">{cur.og ? 'Custom image.' : shareId ? 'Automatic: cover or first image.' : 'None yet. The site card is used.'}</span>
+              </div>
+              <div aria-label="Preview of a shared link" className="max-w-sm overflow-hidden rounded-md border border-[var(--line)] bg-[var(--cd)]">
+                {shareId ? <img src={`/media/${shareId}?og=1`} alt="" className="aspect-[1.91/1] w-full object-cover" /> : <div className="aspect-[1.91/1] w-full bg-[var(--sf)]" />}
+                <div className="p-3"><p className="text-xs uppercase text-[var(--mu)]">{host}</p><p className="line-clamp-2 font-semibold">{cur.seoTitle || cur.title || 'Headline'}</p><p className="line-clamp-2 text-sm text-[var(--t2)]">{cur.seo || cur.summary}</p></div>
+              </div>
+            </div>
           </div>
         )}
       </article>
 
-      {dlg && <MediaDialog kind={dlg.kind} onDone={insertHtml} onCancel={() => setDlg(null)} />}
+      {pickImg && <ImageEditor file={pickImg.file} ratio={pickImg.target === 'og' ? 'Social 1.91:1' : '4:3'} onCancel={() => setPickImg(null)} onDone={afterEdit} />}
+      {dlg && dlg.kind === 'link' && <LinkDialog initialText={dlg.text ?? ''} initialUrl={dlg.url ?? ''} onDone={insertHtml} onCancel={() => setDlg(null)} />}
+      {dlg && dlg.kind !== 'link' && <MediaDialog kind={dlg.kind} onDone={insertHtml} onCancel={() => setDlg(null)} />}
 
       {revs && (
         <section className="glass mx-auto max-w-[760px] space-y-2 rounded-lg p-5" aria-label="History">

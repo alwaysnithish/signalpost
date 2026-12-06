@@ -6,11 +6,12 @@ export type ArticleView = {
   id: string; public_id: number; status: string; published_at: string | null; updated_at: string;
   title: string; summary: string | null; body_html: string; lang: Lang; slug: string; tags: string[];
   langs: Lang[]; other_slug: string | null; category: string | null; cover_id: string | null;
+  seo_title?: string | null; seo_description?: string | null; og_media_id?: string | null;
 };
 
 export const getBySlug = cache(async (lang: Lang, slug: string): Promise<ArticleView | null> => {
   const rows = await q<ArticleView>(
-    `select a.id, a.public_id, a.status, a.published_at, a.updated_at, a.cover_media_id as cover_id, t.title, t.summary, t.body_html, t.lang, t.slug, t.tags,
+    `select a.id, a.public_id, a.status, a.published_at, a.updated_at, a.cover_media_id as cover_id, t.title, t.summary, t.body_html, t.seo_title, t.seo_description, t.og_media_id, t.lang, t.slug, t.tags,
        (select array_agg(t2.lang) from article_translations t2 where t2.article_id = a.id and t2.status = 'published') as langs,
        (select t3.slug from article_translations t3 where t3.article_id = a.id and t3.lang <> t.lang and t3.status = 'published') as other_slug,
        (select slug from categories c where c.id = a.category_id) as category
@@ -20,10 +21,10 @@ export const getBySlug = cache(async (lang: Lang, slug: string): Promise<Article
   return rows[0] ?? null;
 });
 
-export type FeedItem = { article_id?: string; reactions?: number; comments?: number; views?: number; score?: number; format: string; title: string; summary: string | null; slug: string; lang: Lang; published_at: string; category: string | null ; cover_id?: string | null; };
+export type FeedItem = { article_id?: string; public_id?: number | string; reactions?: number; comments?: number; views?: number; score?: number; format: string; title: string; summary: string | null; slug: string; lang: Lang; published_at: string; category: string | null ; cover_id?: string | null; };
 
 export const latest = (lang: Lang, fmt?: string) => q<FeedItem>(
-  `select a.id as article_id, a.format, a.cover_media_id as cover_id, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
+  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
        ((select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view') + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1) / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.5) as score, t.title, t.summary, t.slug, t.lang, a.published_at,
      (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
@@ -31,7 +32,7 @@ export const latest = (lang: Lang, fmt?: string) => q<FeedItem>(
    order by a.published_at desc limit 20`, [lang, fmt ?? null]);
 
 export const search = (term: string, lang: Lang) => q<FeedItem>(
-  `select a.id as article_id, a.format, a.cover_media_id as cover_id, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
+  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
        ((select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view') + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1) / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.5) as score, t.title, t.summary, t.slug, t.lang, a.published_at,
      (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
@@ -65,7 +66,7 @@ const RANKED = `
     ) z group by category_id
   ), mx as (select greatest(max(w), 1) as m from aff),
   scored as (
-    select a.id as article_id, a.format, a.cover_media_id as cover_id, a.category_id, a.published_at, t.title, t.summary, t.slug, t.lang,
+    select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, a.category_id, a.published_at, t.title, t.summary, t.slug, t.lang,
       (select count(*) from reactions r where r.article_id = a.id)::int as reactions,
       (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments,
       (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
@@ -78,9 +79,15 @@ const RANKED = `
   ), diverse as (
     select *, row_number() over (partition by category_id order by base desc) as rn from scored
   )
-  select article_id, format, cover_id, published_at, title, summary, slug, lang, reactions, comments, views, category, base / (1 + 0.4 * (rn - 1)) as score
+  select article_id, public_id, format, cover_id, published_at, title, summary, slug, lang, reactions, comments, views, category, base / (1 + 0.4 * (rn - 1)) as score
   from diverse order by score desc, published_at desc limit 30`;
 
 export const forYou = (lang: Lang, userId: string, fmt?: string) => q<FeedItem>(RANKED, [lang, userId, fmt ?? null, 14]);
 /** What is hot right now for everyone: last 3 days, no personal weighting. */
 export const trending = (lang: Lang, fmt?: string) => q<FeedItem>(RANKED, [lang, null, fmt ?? null, 3]);
+
+/** If a story's slug was changed, the old address still resolves: returns the current slug to redirect to. */
+export const redirectedSlug = cache(async (lang: Lang, slug: string): Promise<string | null> =>
+  (await q<{ slug: string }>(
+    `select t.slug from slug_redirects r join article_translations t on t.article_id = r.article_id and t.lang = r.lang
+     where r.lang = $1 and r.old_slug = $2 and t.status = 'published' limit 1`, [lang, slug.normalize('NFC')]).catch(() => []))[0]?.slug ?? null);

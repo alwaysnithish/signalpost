@@ -23,7 +23,7 @@ const SHARE = 'M4 12v8h16v-8M12 3v13M7 8l5-5 5 5';
 // Short numbers like the artifact: 999, 1.2K, 40.2K
 const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
 
-export default function ActionRow({ articleId, href, reactions, comments, views }: { articleId: string; href: string; reactions: number; comments: number; views: number }) {
+export default function ActionRow({ articleId, href, code, reactions, comments, views }: { articleId: string; href: string; code?: string; reactions: number; comments: number; views: number }) {
   const [s, setS] = useState<S | null>(null);
   const [note, setNote] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -45,7 +45,7 @@ export default function ActionRow({ articleId, href, reactions, comments, views 
     if (r.ok) setS(await r.json()); else setNote('Please try again in a moment.');
   }
   async function share() {
-    const url = location.origin + href;
+    const url = code ? `${location.origin}/s/${code}` : location.origin + href; // permanent short link
     if (navigator.share) { try { await navigator.share({ url, title: document.title }); } catch {} return; }
     navigator.clipboard?.writeText(url);
     setNote('Link copied');

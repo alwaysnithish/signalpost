@@ -16,8 +16,8 @@ export default async function Page({ params }: { params: { id: string } }) {
   if (!a) notFound();
   const canEdit = (a.author_id === u.id && a.status === 'draft') || (['draft', 'review'].includes(a.status) && u.roles.some((r) => r === 'editor' || r === 'admin'));
   if (!canEdit) redirect(`/studio/${a.id}`);
-  const translations = await q<{ lang: 'en' | 'te'; slug: string; title: string; summary: string | null; body_html: string; seo_description: string | null; tags: string[] }>(
-    'select lang, slug, title, summary, body_html, seo_description, tags from article_translations where article_id = $1::uuid', [a.id]);
+  const translations = await q<{ lang: 'en' | 'te'; slug: string; title: string; summary: string | null; body_html: string; seo_description: string | null; seo_title: string | null; og_media_id: string | null; tags: string[] }>(
+    'select lang, slug, title, summary, body_html, seo_description, seo_title, og_media_id, tags from article_translations where article_id = $1::uuid', [a.id]);
   const cats = await activeCategories();
   return (
     <div className="space-y-3">

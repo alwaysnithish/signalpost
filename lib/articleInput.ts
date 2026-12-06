@@ -1,9 +1,10 @@
 import { q } from './db';
 import { normalizeSlug, validateSlug } from './slug';
 import { sanitize } from './sanitize';
+import { firstMedia } from './cover';
 
 export const FORMATS = ['article', 'short', 'image', 'video', 'digest', 'live', 'cricket', 'locality', 'poll'];
-export type TranslationIn = { lang: 'en' | 'te'; title: string; slug: string; summary: string; seo: string; body_html: string; tags: string[] };
+export type TranslationIn = { lang: 'en' | 'te'; title: string; slug: string; summary: string; seo: string; seo_title: string; og_id: string | null; body_html: string; tags: string[] };
 export type ParsedInput = { category_id: number; format: string; cover_id: string | null; translations: TranslationIn[] } | { error: string };
 export const parseTags = (raw: unknown): string[] => {
   const list = Array.isArray(raw) ? raw.map(String) : String(raw ?? '').split(/[,\s]+/);
@@ -43,10 +44,23 @@ export async function parseArticleInput(b: any): Promise<ParsedInput> {
       lang, title, slug,
       summary: String(t.summary ?? '').trim().slice(0, 500),
       seo: String(t.seo ?? '').trim().slice(0, 320),
+      seo_title: String(t.seo_title ?? '').trim().slice(0, 120),
+      og_id: typeof t.og_id === 'string' && /^[0-9a-f-]{36}$/.test(t.og_id) ? t.og_id : null,
       body_html: sanitize(String(t.body_html ?? '')),
       tags: parseTags(t.tags),
     });
   }
   if (!out.length) return { error: 'Write a title in at least one language.' };
+  // A custom sharing image must be a real uploaded image; anything else is dropped.
+  for (const t of out) if (t.og_id && !(await q('select 1 from media_assets where id = $1::uuid and mime like $2', [t.og_id, 'image/%'])).length) t.og_id = null;
+  // No separate cover upload needed: unless a cover was chosen, the first image in the post (or the poster of its first video) is the cover.
+  if (!cover_id) {
+    for (const t of out) {
+      const m = firstMedia(t.body_html);
+      if (!m) continue;
+      const id = m.kind === 'image' ? m.id : (m.poster ?? (await q<{ poster_id: string | null }>('select poster_id from media_assets where id = $1::uuid', [m.id]))[0]?.poster_id ?? null);
+      if (id && (await q('select 1 from media_assets where id = $1::uuid and mime like $2', [id, 'image/%'])).length) { cover_id = id; break; }
+    }
+  }
   return { category_id: b.category_id, format, cover_id, translations: out };
 }

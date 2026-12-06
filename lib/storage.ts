@@ -10,7 +10,7 @@ export async function putObject(key: string, data: Buffer) {
 await writeFile(path.join(mediaDir(), key), new Uint8Array(data), { flag: 'wx' });
 }
 export const getObject = (key: string) => readFile(path.join(mediaDir(), key));
-export const safeKey = (k: string) => /^[a-f0-9]{32}(-\d{3,4})?\.(jpg|png|webp|avif|mp4|webm)$/.test(k);
+export const safeKey = (k: string) => /^[a-f0-9]{32}(-\d{3,4})?\.(jpg|png|webp|avif|mp4|webm|gif|svg|pdf|doc|docx|xlsx|pptx)$/.test(k);
 
 export async function putEvidence(key: string, data: Buffer) {
   await mkdir(evidenceDir(), { recursive: true });

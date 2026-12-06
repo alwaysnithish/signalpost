@@ -6,7 +6,7 @@ import { allow } from '@/lib/ratelimit';
 export async function GET() {
   const u = await getUser();
   const polls = await q(
-    `select p.id, p.question, p.closes_at, (p.closes_at is not null and p.closes_at <= now()) as closed,
+    `select p.id, p.public_id::int as public_id, p.question, p.closes_at, (p.closes_at is not null and p.closes_at <= now()) as closed,
        coalesce(json_agg(json_build_object('id', o.id, 'label', o.label, 'votes', (select count(*) from poll_votes v where v.option_id = o.id)::int) order by o.position) filter (where o.id is not null), '[]'::json) as options,
        (select option_id from poll_votes v where v.poll_id = p.id and v.user_id = $1::uuid) as mine
      from polls p left join poll_options o on o.poll_id = p.id

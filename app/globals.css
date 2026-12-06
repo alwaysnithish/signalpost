@@ -393,3 +393,12 @@ button[disabled] {
   }
 }
 
+
+/* Documents and link cards inside articles. */
+.article figure.doc { border: 1px solid var(--ln); border-radius: 8px; background: var(--cd); font-family: var(--font-ui); }
+.article figure.doc a { display: flex; align-items: center; gap: .75rem; padding: .85rem 1rem; font-weight: 600; text-decoration: none; color: var(--tx); }
+.article figure.doc figcaption { margin: 0; padding: 0 1rem .8rem 4.75rem; }
+.article figure.linkcard a { display: block; text-decoration: none; color: var(--tx); font-size: .95rem; line-height: 1.5; word-break: normal; }
+.article figure.linkcard strong { font-size: 1.05rem; color: var(--bl); }
+.article figure.linkcard em { font-style: normal; font-size: .8rem; color: var(--mu); text-transform: uppercase; letter-spacing: .05em; }
+.article figure video { max-width: 100%; }

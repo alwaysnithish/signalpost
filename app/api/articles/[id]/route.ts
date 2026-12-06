@@ -36,8 +36,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       await q(`insert into article_translations(article_id, lang, slug, title, summary, body_html, seo_description, status, tags)
                values ($1::uuid, $2, $3, $4, $5, $6, $7, 'draft', coalesce((select array_agg(x) from jsonb_array_elements_text($8::jsonb) x), '{}'))
                on conflict (article_id, lang) do update set slug = excluded.slug, title = excluded.title, summary = excluded.summary,
-                 body_html = excluded.body_html, seo_description = excluded.seo_description, tags = excluded.tags, updated_at = now()`,
-        [params.id, t.lang, t.slug, t.title, t.summary || null, t.body_html, t.seo || null, JSON.stringify(t.tags)]);
+                 body_html = excluded.body_html, seo_description = excluded.seo_description, seo_title = excluded.seo_title, og_media_id = excluded.og_media_id, tags = excluded.tags, updated_at = now()`,
+        [params.id, t.lang, t.slug, t.title, t.summary || null, t.body_html, t.seo || null, JSON.stringify(t.tags), t.seo_title || null, t.og_id]);
     }
   } catch (e) {
     if ((e as { code?: string }).code === '23505') return NextResponse.json({ error: 'That address (slug) is already used in this language.' }, { status: 409 });

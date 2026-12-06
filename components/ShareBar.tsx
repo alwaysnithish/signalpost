@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 // Share links use the page's own address, so they work on any domain.
-export default function ShareBar({ title, compact = false }: { title: string; compact?: boolean }) {
+export default function ShareBar({ title, compact = false, code }: { title: string; compact?: boolean; code?: string }) {
   const [url, setUrl] = useState('');
   const [copied, setCopied] = useState(false);
   useEffect(() => setUrl(location.href.split('#')[0]), []);
@@ -18,7 +18,7 @@ export default function ShareBar({ title, compact = false }: { title: string; co
     <div className={`flex flex-wrap items-center gap-2 ${compact ? '' : 'border-t border-[var(--line)] pt-4'}`} aria-label="Share">
       {!compact && <span className="mr-1 text-sm font-semibold text-[var(--mu)]">Share</span>}
       {items.map(([n, href]) => <a key={n} href={url ? href : '#'} target="_blank" rel="noopener noreferrer" className={btn}>{n}</a>)}
-      <button type="button" className={btn} onClick={() => { navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied' : 'Copy link'}</button>
+      <button type="button" className={btn} onClick={() => { navigator.clipboard?.writeText(code ? `${location.origin}/s/${code}` : url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied' : 'Copy link'}</button>
     </div>
   );
 }

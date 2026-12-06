@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { articlePath } from '@/lib/config';
 import TimeAgo from './TimeAgo';
+import { shortCode } from '@/lib/shortcode';
 import type { FeedItem } from '@/lib/articles';
 import ActionRow from './ActionRow';
 
@@ -36,7 +37,7 @@ export default function FeedCard({ a }: { a: FeedItem }) {
     </div>
   );
   const actions = a.article_id ? (
-    <ActionRow articleId={a.article_id} href={href} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} />
+    <ActionRow articleId={a.article_id} href={href} code={a.public_id ? shortCode('A', a.public_id) : undefined} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} />
   ) : null;
 
   if (a.format === 'short') {
@@ -62,9 +63,6 @@ export default function FeedCard({ a }: { a: FeedItem }) {
             {head}
             <h2 className="headline mt-1.5">{a.title}</h2>
             {a.summary && <p className="mt-1 line-clamp-2 text-[var(--t2)]">{a.summary}</p>}
-            <p className="mt-2 flex items-center gap-2 text-sm text-[var(--mu)]">
-              <SignalBars n={views} />{short(views)} reads
-            </p>
           </Link>
           {cover && (
             // Real uploaded photo only. No placeholder when a story has no cover.

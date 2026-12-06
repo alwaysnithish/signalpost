@@ -1,8 +1,11 @@
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { getBySlug, type FeedItem } from '@/lib/articles';
+import { getBySlug, redirectedSlug, type FeedItem } from '@/lib/articles';
+import { firstMedia } from '@/lib/cover';
+import { shortCode } from '@/lib/shortcode';
+import VideoGuard from '@/components/VideoGuard';
 import { q } from '@/lib/db';
 import { sanitize } from '@/lib/sanitize';
 import { articlePath, config, formatPublicId, type Lang } from '@/lib/config';
@@ -26,18 +29,41 @@ function parse(path: string[]): { lang: Lang; slug: string } | null {
   return seg.length === 1 ? { lang, slug: seg[0] } : null;
 }
 
+const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Social preview image: the custom sharing image, else the cover, else the first picture or video thumbnail in the post, else the site card. */
+async function socialImage(a: NonNullable<Awaited<ReturnType<typeof getBySlug>>>, origin: string): Promise<string> {
+  let id: string | null = a.og_media_id ?? a.cover_id ?? null;
+  if (!id) {
+    const m = firstMedia(a.body_html);
+    if (m) id = m.kind === 'image' ? m.id : m.poster ?? (await q<{ poster_id: string | null }>('select poster_id from media_assets where id = $1::uuid', [m.id]).catch(() => []))[0]?.poster_id ?? null;
+  }
+  return id ? `${origin}/media/${id}?og=1` : `${origin}/og-default.png`;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = parse(params.path);
   const a = p && (await getBySlug(p.lang, p.slug).catch(() => null));
   if (!a) return {};
-  const languages: Record<string, string> = { [a.lang]: articlePath(a.lang, a.slug) };
+  const origin = originOf(headers());
+  const path = articlePath(a.lang, a.slug);
+  const url = origin + path;
+  const title = (a.seo_title || a.title).trim();
+  const description = (a.seo_description || a.summary || plain(a.body_html)).slice(0, 200) || undefined;
+  const image = await socialImage(a, origin);
+  const languages: Record<string, string> = { [a.lang]: url };
   const other = a.langs.find((l) => l !== a.lang);
-  if (other && a.other_slug) languages[other] = articlePath(other, a.other_slug);
+  if (other && a.other_slug) languages[other] = origin + articlePath(other, a.other_slug);
   return {
-    title: a.title,
-    description: a.summary ?? undefined,
-    alternates: { canonical: articlePath(a.lang, a.slug), languages },
-    openGraph: { title: a.title, description: a.summary ?? undefined, type: 'article', locale: a.lang === 'te' ? 'te_IN' : 'en_IN', siteName: config.brand },
+    title, description,
+    alternates: { canonical: url, languages },
+    openGraph: {
+      title, description, url, type: 'article', locale: a.lang === 'te' ? 'te_IN' : 'en_IN', siteName: config.brand,
+      publishedTime: a.published_at ?? undefined, modifiedTime: a.updated_at, section: a.category ?? undefined, tags: a.tags,
+      images: [{ url: image, width: 1200, height: 630, alt: a.title }],
+    },
+    twitter: { card: 'summary_large_image', title, description, images: [image] },
+    robots: a.status === 'withdrawn' ? { index: false, follow: false } : undefined,
   };
 }
 
@@ -45,10 +71,14 @@ export default async function ArticlePage({ params }: Props) {
   const p = parse(params.path);
   if (!p) notFound();
   const a = await getBySlug(p.lang, p.slug);
-  if (!a) notFound();
+  if (!a) {
+    const moved = await redirectedSlug(p.lang, p.slug); // the title or slug changed: the old address keeps working
+    if (moved) permanentRedirect(articlePath(p.lang, moved));
+    notFound();
+  }
   const other = a.langs.find((l) => l !== a.lang);
   const text = a.body_html.replace(/<[^>]*>/g, ' ');
-  const hasBody = text.trim().length > 0;
+  const hasBody = text.trim().length > 0 || /<(img|video|iframe|figure)\b/i.test(a.body_html); // a post can be just a video or a picture
   const minutes = Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 200));
   const [fixes, related, views, wm, digest, siblings, hot] = await Promise.all([
     q<{ kind: string; note: string; created_at: string }>('select kind, note, created_at from article_corrections where article_id = $1::uuid order by created_at', [a.id]).catch(() => []),
@@ -78,7 +108,7 @@ export default async function ArticlePage({ params }: Props) {
   ]);
   const o = originOf(headers());
   const ld = {
-    '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title, description: a.summary ?? undefined,
+    '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.seo_title || a.title, description: a.seo_description || a.summary || undefined, image: [await socialImage(a, o)],
     datePublished: a.published_at ?? undefined, dateModified: a.updated_at, inLanguage: a.lang,
     url: o + articlePath(a.lang, a.slug), mainEntityOfPage: o + articlePath(a.lang, a.slug),
     publisher: { '@type': 'Organization', name: config.brand },
@@ -128,7 +158,7 @@ export default async function ArticlePage({ params }: Props) {
         )}
 
         {hasBody
-          ? <div lang={a.lang} className="article mt-6 text-[var(--t2)]" dangerouslySetInnerHTML={{ __html: sanitize(a.body_html) }} />
+          ? <><div lang={a.lang} className="article mt-6 text-[var(--t2)]" dangerouslySetInnerHTML={{ __html: sanitize(a.body_html) }} /><VideoGuard /></>
           : <p className="mt-6 rounded-md bg-[var(--soft)] p-4">{tx.missing} {other && a.other_slug && <Link className="text-[var(--bl)] underline" href={articlePath(other, a.other_slug)}>{tx.read}</Link>}</p>}
 
         {fixes.length > 0 && (
@@ -154,7 +184,7 @@ export default async function ArticlePage({ params }: Props) {
 
         {digest && <p className="mt-6 text-sm text-[var(--mu)]">{a.lang === 'te' ? 'ఈ కథనం' : 'Featured in the'} <Link className="text-[var(--bl)] underline" href={`/daily-digest?d=${digest}${a.lang === 'te' ? '&l=te' : ''}`}>{a.lang === 'te' ? 'డైలీ డైజెస్ట్‌లో ఉంది' : 'Daily Digest'}</Link></p>}
         <div className="mt-6"><ReactionBar articleId={a.id} /></div>
-        <div className="mt-4"><ShareBar title={a.title} /></div>
+        <div className="mt-4"><ShareBar title={a.title} code={shortCode('A', a.public_id)} /></div>
       </article>
 
       {/* 2. Comments */}
