@@ -118,3 +118,42 @@ See `README.md`, section "Status". Also built: /verify, /polls and /daily-digest
 - `storage/evidence`: private copyright and legal evidence. Back it up with the same care as the database and restrict who can read the backup.
 - Database: `pg_dump` as in section 11.
 Set `MEDIA_DIR` and `EVIDENCE_DIR` to paths you back up. The image pipeline needs the `sharp` package, which `npm install` installs automatically.
+
+## Direct uploads to Cloudflare R2 (images and videos)
+
+With R2 set up, photos and videos go from the writer's browser straight to Cloudflare. They never pass through this server, so big files cannot slow it down or run it out of memory. Images are shrunk to WebP (max 1200 px wide) in the browser first. The final public address is saved in the database.
+
+1. In Cloudflare, create an R2 bucket. Make it public with a custom domain (best) or the r2.dev address.
+2. Create an R2 API token with "Object Read & Write" for that bucket.
+3. Add these to `.env.local` (and to Render's environment):
+
+```
+R2_ACCOUNT_ID=...            # your Cloudflare account ID
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET_NAME=...
+R2_PUBLIC_URL=https://media.example.com   # public address of the bucket, no trailing slash
+# optional: R2_MAX_VIDEO_MB=500
+```
+
+4. In the bucket's Settings, add this CORS policy (use your real site address). Without it the browser blocks uploads:
+
+```json
+[{
+  "AllowedOrigins": ["https://your-site.com"],
+  "AllowedMethods": ["PUT"],
+  "AllowedHeaders": ["content-type", "cache-control"],
+  "ExposeHeaders": ["ETag"],
+  "MaxAgeSeconds": 3600
+}]
+```
+
+5. Run `node scripts/db.mjs migrate` to add the new tables.
+
+If the `R2_*` values are missing, uploads quietly use the old server upload, so nothing breaks. SVG files and documents (PDF, Word, Excel, PowerPoint) still use the server upload because they need cleaning or checking first.
+
+Notes:
+- Uploaded files are immutable and cached for a year, so you never replace a file at the same address; upload a new one.
+- Videos are public files at their R2 address. The player hides the download button, but a determined person can still find the address. For real protection use a streaming service, or a Cloudflare rule on the media domain.
+- The photo-credit watermark is applied in the browser before upload.
+- Homepage "Latest" and "Trending" are cached for 45 seconds and cleared the moment a post is created, edited, published, withdrawn or deleted.

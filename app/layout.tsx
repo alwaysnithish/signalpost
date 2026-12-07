@@ -22,6 +22,7 @@ import { getUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'default-cache';
 
 export const viewport = {
   themeColor: [

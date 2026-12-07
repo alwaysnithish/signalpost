@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
+import { invalidateFeeds } from '@/lib/feedCache';
 import { requireRole } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 
@@ -16,7 +17,7 @@ export async function decideCase(fd: FormData) {
        decided_at = case when $2 = 'decided' then now() else decided_at end where id = $1::uuid`, [id, status, decision, u.id]);
   if (fd.get('remove') === '1' && /^\d{1,12}$/.test(story)) {
     const a = (await q<{ id: string }>('select id from articles where public_id = $1::bigint', [story]))[0];
-    if (a) await q("select transition_article($1::uuid, 'remove', 'removed', $2::uuid, null)", [a.id, u.id]);
+    if (a) { await q("select transition_article($1::uuid, 'remove', 'removed', $2::uuid, null)", [a.id, u.id]); invalidateFeeds(); }
   }
   await audit(u.id, 'case.decide', id, { status, removed: fd.get('remove') === '1' });
   revalidatePath('/admin/support');

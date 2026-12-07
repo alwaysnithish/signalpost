@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '@/lib/db';
+import { invalidateFeeds } from '@/lib/feedCache';
 import { getUser } from '@/lib/auth';
 import { can } from '@/lib/policy';
 import { audit } from '@/lib/audit';
@@ -33,8 +34,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     await q('update articles set category_id = $2, format = $3, cover_media_id = $4::uuid, updated_at = now() where id = $1::uuid', [params.id, parsed.category_id, parsed.format, parsed.cover_id]);
   try {
     for (const t of parsed.translations) {
-      await q(`insert into article_translations(article_id, lang, slug, title, summary, body_html, seo_description, status, tags)
-               values ($1::uuid, $2, $3, $4, $5, $6, $7, 'draft', coalesce((select array_agg(x) from jsonb_array_elements_text($8::jsonb) x), '{}'))
+      await q(`insert into article_translations(article_id, lang, slug, title, summary, body_html, seo_description, seo_title, og_media_id, status, tags)
+               values ($1::uuid, $2, $3, $4, $5, $6, $7, $9, $10::uuid, 'draft', coalesce((select array_agg(x) from jsonb_array_elements_text($8::jsonb) x), '{}'))
                on conflict (article_id, lang) do update set slug = excluded.slug, title = excluded.title, summary = excluded.summary,
                  body_html = excluded.body_html, seo_description = excluded.seo_description, seo_title = excluded.seo_title, og_media_id = excluded.og_media_id, tags = excluded.tags, updated_at = now()`,
         [params.id, t.lang, t.slug, t.title, t.summary || null, t.body_html, t.seo || null, JSON.stringify(t.tags), t.seo_title || null, t.og_id]);
@@ -44,6 +45,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     return NextResponse.json({ error: 'Could not save.' }, { status: 500 });
   }
   await audit(u.id, 'article.edit', params.id);
+  invalidateFeeds();
   return NextResponse.json({ ok: true, saved_at: new Date().toISOString() });
 }
 
@@ -57,6 +59,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   const ok = (a.author_id === u.id && a.status === 'draft') || (u.roles.includes('admin') && ['draft', 'review'].includes(a.status));
   if (!ok) return NextResponse.json({ error: 'Only unpublished drafts can be deleted here.' }, { status: 403 });
   await q('delete from articles where id = $1::uuid', [params.id]);
+  invalidateFeeds();
   await audit(u.id, 'article.delete', params.id);
   return NextResponse.json({ ok: true });
 }

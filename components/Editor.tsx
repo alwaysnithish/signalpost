@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeSlug, validateSlug } from '@/lib/slug';
-import { firstMedia } from '@/lib/cover';
+import { firstMedia, previewSrc } from '@/lib/cover';
+import { uploadMedia } from '@/lib/clientUpload';
 import ImageEditor from './ImageEditor';
 import VideoTools from './VideoTools';
 import VideoGuard from './VideoGuard';
@@ -29,16 +30,10 @@ return { id: i?.id ?? null as string | null, category: i ? String(i.category_id)
 type S = ReturnType<typeof fromInit>;
 
 const fmtBytes = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-async function upload(file: File, extra: Record<string, string> = {}) {
-  const fd = new FormData(); fd.append('file', file); Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
-  const r = await fetch('/api/media', { method: 'POST', body: fd }); const j = await r.json().catch(() => ({}));
-  return r.ok ? { ok: true as const, ...j } : { ok: false as const, error: (j.error as string) ?? 'Upload failed.' };
-}
-
 function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (html: string) => void; onCancel: () => void }) {
   const [file, setFile] = useState<File | null>(null), [poster, setPoster] = useState<File | null>(null);
   const [alt, setAlt] = useState(''), [cap, setCap] = useState(''), [align, setAlign] = useState(''), [url, setUrl] = useState(''), [name, setName] = useState('');
-  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [tool, setTool] = useState<'image' | 'video' | null>(null);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [tool, setTool] = useState<'image' | 'video' | null>(null), [pct, setPct] = useState<number | null>(null);
   const raster = !!file && /^image\/(jpeg|png|webp)$/.test(file.type);
   function pick(f: File | null) {
     setFile(f); setPoster(null); setErr('');
@@ -57,14 +52,14 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
     setBusy(true);
     if (kind === 'video') {
       let pid: string | undefined, purl = '';
-      if (poster) { const p = await upload(poster, { alt: 'Video thumbnail' }); if (p.ok) { pid = p.id; purl = p.url; } }
-      const r = await upload(file, pid ? { poster_id: pid } : {});
-      setBusy(false);
+      if (poster) { const p = await uploadMedia(poster, { alt: 'Video thumbnail' }); if (p.ok) { pid = p.id; purl = p.url; } }
+      const r = await uploadMedia(file, { posterId: pid, onProgress: setPct });
+      setBusy(false); setPct(null);
       if (!r.ok) { setErr(r.error); return; }
-      onDone(figure(align, `<video controls playsinline preload="metadata" src="${r.url}"${purl ? ` poster="${purl}?w=800"` : ''}></video>`, cap)); return;
+      onDone(figure(align, `<video controls playsinline preload="metadata" src="${r.url}"${purl ? ` poster="${purl.startsWith('/media/') ? `${purl}?w=800` : purl}"` : ''}></video>`, cap)); return;
     }
-    const r = await upload(file, kind === 'image' ? { alt } : { filename: file.name });
-    setBusy(false);
+    const r = await uploadMedia(file, kind === 'image' ? { alt, onProgress: setPct } : { filename: file.name, onProgress: setPct });
+    setBusy(false); setPct(null);
     if (!r.ok) { setErr(r.error); return; }
     if (kind === 'image') onDone(figure(align, `<img src="${r.url}" alt="${esc(alt)}" loading="lazy">`, cap));
     else onDone(`<figure class="doc"><a href="${r.url}">${esc(name.trim() || file.name)}</a><figcaption>${esc(file.name.split('.').pop()!.toUpperCase())} · ${fmtBytes(file.size)} · download</figcaption></figure>`);
@@ -92,9 +87,10 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
         </p>
         {err && <p role="alert" className="text-sm">{err}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={go} disabled={busy} className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? 'Uploading…' : 'Insert'}</button>
+          <button type="button" onClick={go} disabled={busy} className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-50">{busy ? (pct !== null ? `Uploading ${pct}%` : 'Preparing…') : 'Insert'}</button>
           <button type="button" onClick={onCancel} className="rounded-md border border-[var(--line)] px-5 py-2">Cancel</button>
         </div>
+        {busy && pct !== null && <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded bg-[var(--sf)]"><div className="h-full bg-brand transition-[width]" style={{ width: `${pct}%` }} /></div>}
       </div>
       {tool === 'image' && file && <ImageEditor file={file} onCancel={() => setTool(null)} onDone={(f) => { setFile(f); setTool(null); }} />}
       {tool === 'video' && file && <VideoTools file={file} onCancel={() => setTool(null)} onDone={(v, p) => { setFile(v); setPoster(p); setTool(null); }} />}
@@ -159,12 +155,12 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
 
   const cur = s.tr[lang];
   const autoM = firstMedia(cur.body) ?? firstMedia(s.tr.en.body) ?? firstMedia(s.tr.te.body);
-  const autoId = autoM ? (autoM.kind === 'image' ? autoM.id : autoM.poster) : null;
-  const coverSrc = s.cover ? `/media/${s.cover}?w=800` : autoId ? `/media/${autoId}?w=800` : null;
-  const shareId = cur.og ?? s.cover ?? autoId;
+  const autoSrc = autoM ? (autoM.kind === 'image' ? autoM.src : autoM.poster) : null;
+  const coverSrc = s.cover ? `/media/${s.cover}?w=800` : autoSrc ? previewSrc(autoSrc) : null;
+  const shareSrc = cur.og ? `/media/${cur.og}?og=1` : s.cover ? `/media/${s.cover}?og=1` : autoSrc ? previewSrc(autoSrc) : null;
   async function afterEdit(f: File) {
     const t = pickImg!.target; setPickImg(null); setStatus('Uploading image…');
-    const r = await upload(f, { alt: '' });
+    const r = await uploadMedia(f, { alt: '' });
     if (!r.ok) { setStatus(r.error); return; }
     if (t === 'cover') { setS((p) => ({ ...p, cover: r.id })); setDirty(true); } else update({ og: r.id });
     setStatus('Image ready. Save to keep it.');
@@ -407,10 +403,10 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                 <label className="cursor-pointer rounded-md border border-[var(--line)] px-3 py-1 font-semibold hover:bg-[var(--sf)]">Upload and crop
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setPickImg({ file: f, target: 'og' }); }} /></label>
                 {cur.og && <button type="button" className="text-[var(--er)] underline" onClick={() => update({ og: null })}>Use automatic</button>}
-                <span className="text-xs text-[var(--mu)]">{cur.og ? 'Custom image.' : shareId ? 'Automatic: cover or first image.' : 'None yet. The site card is used.'}</span>
+                <span className="text-xs text-[var(--mu)]">{cur.og ? 'Custom image.' : shareSrc ? 'Automatic: cover or first image.' : 'None yet. The site card is used.'}</span>
               </div>
               <div aria-label="Preview of a shared link" className="max-w-sm overflow-hidden rounded-md border border-[var(--line)] bg-[var(--cd)]">
-                {shareId ? <img src={`/media/${shareId}?og=1`} alt="" className="aspect-[1.91/1] w-full object-cover" /> : <div className="aspect-[1.91/1] w-full bg-[var(--sf)]" />}
+                {shareSrc ? <img src={shareSrc} alt="" className="aspect-[1.91/1] w-full object-cover" /> : <div className="aspect-[1.91/1] w-full bg-[var(--sf)]" />}
                 <div className="p-3"><p className="text-xs uppercase text-[var(--mu)]">{host}</p><p className="line-clamp-2 font-semibold">{cur.seoTitle || cur.title || 'Headline'}</p><p className="line-clamp-2 text-sm text-[var(--t2)]">{cur.seo || cur.summary}</p></div>
               </div>
             </div>

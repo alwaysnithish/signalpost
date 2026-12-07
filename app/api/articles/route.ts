@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '@/lib/db';
+import { invalidateFeeds } from '@/lib/feedCache';
 import { getUser } from '@/lib/auth';
 import { can } from '@/lib/policy';
 import { audit } from '@/lib/audit';
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest) {
        returning article_id`,
       [parsed.category_id, parsed.format, u.id, parsed.cover_id, JSON.stringify(parsed.translations)]);
     await audit(u.id, 'article.create', r[0].article_id);
+    invalidateFeeds();
     return NextResponse.json({ id: r[0].article_id }, { status: 201 });
   } catch (e) {
     if ((e as { code?: string }).code === '23505') return NextResponse.json({ error: 'That address (slug) is already used in this language.' }, { status: 409 });

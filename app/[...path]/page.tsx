@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { getBySlug, redirectedSlug, type FeedItem } from '@/lib/articles';
 import { firstMedia } from '@/lib/cover';
+import { coverIdFor } from '@/lib/mediaRef';
 import { shortCode } from '@/lib/shortcode';
 import VideoGuard from '@/components/VideoGuard';
 import { q } from '@/lib/db';
@@ -36,7 +37,7 @@ async function socialImage(a: NonNullable<Awaited<ReturnType<typeof getBySlug>>>
   let id: string | null = a.og_media_id ?? a.cover_id ?? null;
   if (!id) {
     const m = firstMedia(a.body_html);
-    if (m) id = m.kind === 'image' ? m.id : m.poster ?? (await q<{ poster_id: string | null }>('select poster_id from media_assets where id = $1::uuid', [m.id]).catch(() => []))[0]?.poster_id ?? null;
+    if (m) id = await coverIdFor(m).catch(() => null);
   }
   return id ? `${origin}/media/${id}?og=1` : `${origin}/og-default.png`;
 }
@@ -153,7 +154,7 @@ export default async function ArticlePage({ params }: Props) {
 
                 {a.cover_id && (
           <figure className="mt-6">
-            <img src={`/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="w-full rounded-md object-cover" />
+            <img src={a.cover_url ?? `/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="w-full rounded-md object-cover" />
           </figure>
         )}
 

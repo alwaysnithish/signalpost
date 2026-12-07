@@ -2,6 +2,7 @@ import { q } from './db';
 import { normalizeSlug, validateSlug } from './slug';
 import { sanitize } from './sanitize';
 import { firstMedia } from './cover';
+import { coverIdFor } from './mediaRef';
 
 export const FORMATS = ['article', 'short', 'image', 'video', 'digest', 'live', 'cricket', 'locality', 'poll'];
 export type TranslationIn = { lang: 'en' | 'te'; title: string; slug: string; summary: string; seo: string; seo_title: string; og_id: string | null; body_html: string; tags: string[] };
@@ -58,7 +59,7 @@ export async function parseArticleInput(b: any): Promise<ParsedInput> {
     for (const t of out) {
       const m = firstMedia(t.body_html);
       if (!m) continue;
-      const id = m.kind === 'image' ? m.id : (m.poster ?? (await q<{ poster_id: string | null }>('select poster_id from media_assets where id = $1::uuid', [m.id]))[0]?.poster_id ?? null);
+      const id = await coverIdFor(m);
       if (id && (await q('select 1 from media_assets where id = $1::uuid and mime like $2', [id, 'image/%'])).length) { cover_id = id; break; }
     }
   }

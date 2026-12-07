@@ -2,12 +2,13 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
+import { invalidateFeeds } from '@/lib/feedCache';
 import { requireRole } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { can } from '@/lib/policy';
 import { normalizeSlug, validateSlug } from '@/lib/slug';
 
-const done = (msg: string): never => { revalidatePath('/'); redirect('/admin/categories?msg=' + encodeURIComponent(msg)); };
+const done = (msg: string): never => { invalidateFeeds(); revalidatePath('/'); redirect('/admin/categories?msg=' + encodeURIComponent(msg)); };
 async function admin() { const u = await requireRole('admin'); if (!can(u.roles, 'category.manage')) redirect('/account'); return u; }
 
 export async function addCategory(fd: FormData) {

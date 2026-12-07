@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { q } from '@/lib/db';
 import { getObject, safeKey } from '@/lib/storage';
+import { isR2Url } from '@/lib/r2url';
 
-type Asset = { storage_key: string; mime: string; filename: string | null };
+type Asset = { storage_key: string; mime: string; filename: string | null; public_url: string | null };
 const NF = () => new NextResponse('Not found', { status: 404 });
 const SAFE = { 'x-content-type-options': 'nosniff' };
 
@@ -17,9 +18,24 @@ const SAFE = { 'x-content-type-options': 'nosniff' };
  */
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   if (!/^[0-9a-f-]{36}$/.test(params.id)) return NF();
-  const asset = (await q<Asset>('select storage_key, mime, filename from media_assets where id = $1::uuid', [params.id]))[0];
-  if (!asset || !safeKey(asset.storage_key)) return NF();
+  const asset = (await q<Asset>('select storage_key, mime, filename, public_url from media_assets where id = $1::uuid', [params.id]))[0];
+  if (!asset) return NF();
   const sp = req.nextUrl.searchParams;
+
+  // Files stored in Cloudflare R2 are served by R2 itself. This route only redirects (cached for a year) so older /media/<id> addresses keep working,
+  // and builds the 1200x630 JPEG that WhatsApp, Facebook, Telegram and X want for link previews. The original is never proxied.
+  if (asset.public_url) {
+    if (!isR2Url(asset.public_url)) return NF();
+    if (asset.mime.startsWith('image/') && (sp.has('og') || sp.get('f') === 'jpg')) {
+      const r = await fetch(asset.public_url, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+      if (!r?.ok) return NF();
+      const img = sharp(Buffer.from(await r.arrayBuffer())).flatten({ background: '#ffffff' });
+      const out = await (sp.has('og') ? img.resize(1200, 630, { fit: 'cover', position: 'attention' }) : img).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+      return new NextResponse(out, { headers: { ...SAFE, 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400' } });
+    }
+    return NextResponse.redirect(asset.public_url, { status: 301, headers: { 'cache-control': 'public, max-age=31536000, immutable' } });
+  }
+  if (!safeKey(asset.storage_key)) return NF();
 
   if (asset.mime.startsWith('video/')) {
     const dest = req.headers.get('sec-fetch-dest'), site = req.headers.get('sec-fetch-site');

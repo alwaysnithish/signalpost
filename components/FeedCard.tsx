@@ -27,7 +27,7 @@ function SignalBars({ n }: { n: number }) {
 export default function FeedCard({ a }: { a: FeedItem }) {
   const href = articlePath(a.lang, a.slug);
   const views = a.views ?? 0;
-  const cover = a.cover_id ? `/media/${a.cover_id}?w=800` : null;
+  const cover = a.cover_url ?? (a.cover_id ? `/media/${a.cover_id}?w=800` : null);
   const head: ReactNode = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       {(a.format === 'live' || a.format === 'cricket') && <span className="pulse" aria-hidden="true" />}

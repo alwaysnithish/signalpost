@@ -1,6 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
+import { invalidateFeeds } from '@/lib/feedCache';
 import { requireRole } from '@/lib/auth';
 import { can } from '@/lib/policy';
 import { audit } from '@/lib/audit';
@@ -17,5 +18,5 @@ export async function addCorrection(fd: FormData) {
   await q('insert into article_corrections(article_id, kind, note, created_by) values ($1::uuid, $2, $3, $4::uuid)', [id, kind, note, u.id]);
   if (kind === 'correction' && a.status === 'published') await q("select transition_article($1::uuid, 'correct', 'corrected', $2::uuid, null)", [id, u.id]);
   await audit(u.id, `article.${kind}`, id);
-  revalidatePath('/'); revalidatePath('/te');
+  revalidatePath('/'); revalidatePath('/te'); invalidateFeeds();
 }
