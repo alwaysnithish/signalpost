@@ -1,6 +1,6 @@
 // Brand and site values come from here or the settings table, never from page code.
 export const config = {
-  brand: process.env.NEXT_PUBLIC_BRAND_NAME ?? 'SignalPost',
+  brand: process.env.NEXT_PUBLIC_BRAND_NAME ?? 'RawSignal',
   siteUrl: process.env.SITE_URL || undefined, // optional; the app derives its origin from the request (see lib/site.ts)
   languages: ['en', 'te'] as const,
 };

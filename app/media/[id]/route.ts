@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { q } from '@/lib/db';
 import { getObject, safeKey } from '@/lib/storage';
-import { isR2Url } from '@/lib/r2url';
+import { isS3Url } from '@/lib/s3url';
 
 type Asset = { storage_key: string; mime: string; filename: string | null; public_url: string | null };
 const NF = () => new NextResponse('Not found', { status: 404 });
@@ -22,10 +22,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (!asset) return NF();
   const sp = req.nextUrl.searchParams;
 
-  // Files stored in Cloudflare R2 are served by R2 itself. This route only redirects (cached for a year) so older /media/<id> addresses keep working,
+  // Files stored in the S3 bucket (Backblaze B2 behind Cloudflare) are served from there, not by this server. This route only redirects (cached for a year) so older /media/<id> addresses keep working,
   // and builds the 1200x630 JPEG that WhatsApp, Facebook, Telegram and X want for link previews. The original is never proxied.
   if (asset.public_url) {
-    if (!isR2Url(asset.public_url)) return NF();
+    if (!isS3Url(asset.public_url)) return NF();
     if (asset.mime.startsWith('image/') && (sp.has('og') || sp.get('f') === 'jpg')) {
       const r = await fetch(asset.public_url, { signal: AbortSignal.timeout(8000) }).catch(() => null);
       if (!r?.ok) return NF();

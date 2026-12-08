@@ -1,17 +1,17 @@
 // Browser-side media upload.
 //   Images (not GIF): resized to max 1200 px wide and converted to WebP (quality 0.8) with the Canvas API, then
-//   Step 1  POST /api/upload/presign   -> a 5-minute presigned PUT URL for Cloudflare R2
-//   Step 2  PUT the file straight to R2 (with progress; it never touches this app's server)
+//   Step 1  POST /api/upload/presign   -> a 5-minute presigned PUT URL for the storage bucket
+//   Step 2  PUT the file straight to the bucket (with progress; it never touches this app's server)
 //   Step 3  POST /api/upload/complete  -> the server checks the stored file and saves its public URL in the database
-// Anything R2 direct upload does not cover (SVG, documents, or R2 not set up yet) falls back to the older server upload.
+// Anything direct upload does not cover (SVG, documents, or storage not set up yet) falls back to the older server upload.
 export type UploadResult = { ok: true; id: string; url: string; poster_id?: string | null; bytes?: number } | { ok: false; error: string };
 export type UploadOpts = { alt?: string; filename?: string; posterId?: string; onProgress?: (percent: number) => void };
 
 const MAX_WIDTH = 1200, QUALITY = 0.8;
 const DIRECT = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']);
-type Cfg = { r2: boolean; watermark: { enabled: boolean; text: string } };
+type Cfg = { s3: boolean; watermark: { enabled: boolean; text: string } };
 let cfg: Promise<Cfg> | null = null;
-const getCfg = () => (cfg ??= fetch('/api/upload/config').then((r) => (r.ok ? r.json() : Promise.reject())).catch(() => ({ r2: false, watermark: { enabled: false, text: '' } }) as Cfg));
+const getCfg = () => (cfg ??= fetch('/api/upload/config').then((r) => (r.ok ? r.json() : Promise.reject())).catch(() => ({ s3: false, watermark: { enabled: false, text: '' } }) as Cfg));
 
 function typeOf(f: File) {
   if (f.type) return f.type;
@@ -64,7 +64,7 @@ async function legacy(file: File, o: UploadOpts): Promise<UploadResult> {
 
 export async function uploadMedia(file: File, o: UploadOpts = {}): Promise<UploadResult> {
   const c = await getCfg(), type = typeOf(file);
-  if (!c.r2 || !DIRECT.has(type)) return legacy(file, o);
+  if (!c.s3 || !DIRECT.has(type)) return legacy(file, o);
   let body = file;
   if (type.startsWith('image/') && type !== 'image/gif') { try { body = await compressImage(file, c.watermark); } catch { body = file; } }
   const bodyType = typeOf(body);

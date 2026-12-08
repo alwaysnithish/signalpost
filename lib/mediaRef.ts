@@ -2,7 +2,7 @@ import { q } from './db';
 import type { MediaRef } from './cover';
 
 const ID = /^\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
-/** The media record behind an address: /media/<id>, or a direct R2 address saved in media_assets.public_url. */
+/** The media record behind an address: /media/<id>, or a direct bucket address saved in media_assets.public_url. */
 export async function mediaIdFromSrc(src: string | null): Promise<string | null> {
   if (!src) return null;
   const m = ID.exec(src);

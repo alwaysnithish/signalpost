@@ -1,9 +1,9 @@
 import sanitizeHtml from 'sanitize-html';
-import { isR2Url } from './r2url';
+import { isS3Url } from './s3url';
 
 // Allowlist sanitizer. Runs on save and again on render.
 // Embeds: YouTube only (privacy-enhanced host), inside a sandboxed frame.
-// Video: only files uploaded to this site (/media/<id> or our own R2 bucket). Other links become plain links.
+// Video: only files uploaded to this site (/media/<id> or our own storage bucket). Other links become plain links.
 export const sanitize = (html: string) => sanitizeHtml(html, {
   allowedTags: ['h2', 'h3', 'h4', 'p', 'br', 'strong', 'em', 'u', 's', 'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'figure', 'figcaption',
     'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'code', 'pre', 'video', 'iframe'],
@@ -28,9 +28,9 @@ export const sanitize = (html: string) => sanitizeHtml(html, {
       referrerpolicy: 'strict-origin-when-cross-origin',
     }),
     video: (_tag: string, attribs: Record<string, string>) => {
-      const ok = typeof attribs.src === 'string' && (/^\/media\/[0-9a-f-]{36}$/.test(attribs.src) || isR2Url(attribs.src));
+      const ok = typeof attribs.src === 'string' && (/^\/media\/[0-9a-f-]{36}$/.test(attribs.src) || isS3Url(attribs.src));
       if (!ok) return { tagName: 'video', attribs: {} };
-      const poster = /^\/media\/[0-9a-f-]{36}(\?w=\d{3,4})?$/.test(attribs.poster ?? '') || isR2Url(attribs.poster) ? attribs.poster : undefined;
+      const poster = /^\/media\/[0-9a-f-]{36}(\?w=\d{3,4})?$/.test(attribs.poster ?? '') || isS3Url(attribs.poster) ? attribs.poster : undefined;
       const a: Record<string, string> = { ...attribs, preload: 'metadata', controlslist: 'nodownload noremoteplayback', disablepictureinpicture: '', disableremoteplayback: '' };
       if (poster) a.poster = poster; else delete a.poster;
       return { tagName: 'video', attribs: a };

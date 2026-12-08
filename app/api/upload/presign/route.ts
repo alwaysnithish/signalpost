@@ -2,23 +2,23 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 import { allow } from '@/lib/ratelimit';
-import { R2_TYPES, r2Configured, newKey, presignPut, publicUrlFor, PRESIGN_SECONDS } from '@/lib/r2';
+import { S3_TYPES, s3Configured, newKey, presignPut, publicUrlFor, PRESIGN_SECONDS } from '@/lib/s3';
 
 export const runtime = 'nodejs';
 
 // Step 1 of a direct upload. The browser sends { filename, contentType } (and size, if known) and gets a 5-minute presigned PUT URL.
-// The file itself goes from the browser straight to Cloudflare R2; it never passes through this server.
+// The file itself goes from the browser straight to the storage bucket; it never passes through this server.
 export async function POST(req: NextRequest) {
   const u = await getUser();
   if (!u) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   if (!u.roles.some((r) => ['writer', 'editor', 'publisher', 'admin'].includes(r))) return NextResponse.json({ error: 'Your role cannot upload media.' }, { status: 403 });
-  if (!r2Configured()) return NextResponse.json({ error: 'Direct uploads are not set up.', fallback: true }, { status: 501 });
+  if (!s3Configured()) return NextResponse.json({ error: 'Direct uploads are not set up.', fallback: true }, { status: 501 });
   if (!(await allow(`presign:${u.id}`, 200, 3600))) return NextResponse.json({ error: 'Upload limit reached. Try later.' }, { status: 429 });
 
   const b = await req.json().catch(() => null) as { filename?: unknown; contentType?: unknown; size?: unknown } | null;
   const contentType = typeof b?.contentType === 'string' ? b.contentType.split(';')[0].trim().toLowerCase() : '';
   const filename = typeof b?.filename === 'string' ? b.filename.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200) : '';
-  const type = R2_TYPES[contentType];
+  const type = S3_TYPES[contentType];
   if (!filename || !type) return NextResponse.json({ error: 'Only images (JPG, PNG, WebP, GIF) and videos (MP4, WebM) can be uploaded this way.' }, { status: 415 });
   let size: number | undefined;
   if (b?.size !== undefined) {

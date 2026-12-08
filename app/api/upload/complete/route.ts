@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 import { detect, cleanName } from '@/lib/files';
-import { R2_TYPES, deleteObject, headObject, publicUrlFor, readHead } from '@/lib/r2';
+import { S3_TYPES, deleteObject, headObject, publicUrlFor, readHead } from '@/lib/s3';
 
 export const runtime = 'nodejs';
 
@@ -21,10 +21,12 @@ export async function POST(req: NextRequest) {
     const done = (await q<{ id: string }>('select id from media_assets where storage_key = $1', [key]))[0];
     if (done) return NextResponse.json({ id: done.id, url: publicUrl, publicUrl });
   }
-  const type = R2_TYPES[intent.content_type];
-  const reject = async (error: string, status = 422) => { await deleteObject(key); await q('delete from upload_intents where key = $1', [key]); return NextResponse.json({ error }, { status }); };
-  let head: { size: number; type: string };
+  const type = S3_TYPES[intent.content_type];
+  let versionId: string | undefined; // Backblaze keeps versions: delete this one to remove the data, not just hide it
+  const reject = async (error: string, status = 422) => { await deleteObject(key, versionId); await q('delete from upload_intents where key = $1', [key]); return NextResponse.json({ error }, { status }); };
+  let head: { size: number; type: string; versionId?: string };
   try { head = await headObject(key); } catch { return NextResponse.json({ error: 'The file did not arrive. Try uploading again.' }, { status: 409 }); }
+  versionId = head.versionId;
   if (!type || head.size <= 0 || head.size > type.max || (intent.size_bytes && Number(intent.size_bytes) !== head.size)) return reject('The uploaded file has the wrong size.');
   if (head.type.split(';')[0].trim().toLowerCase() !== intent.content_type) return reject('The uploaded file has the wrong type.');
   const real = detect(await readHead(key), `x.${type.ext}`);
@@ -37,7 +39,7 @@ export async function POST(req: NextRequest) {
   if (type.kind === 'video' && /^[0-9a-f-]{36}$/.test(pid) && (await q("select 1 from media_assets where id = $1::uuid and mime like 'image/%'", [pid])).length) poster = pid;
   const row = await q<{ id: string }>(
     `insert into media_assets(uploaded_by, storage_key, mime, bytes, alt, filename, poster_id, public_url, storage)
-     values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, 'r2') returning id`, [u.id, key, intent.content_type, head.size, alt || null, filename, poster, publicUrl]);
+     values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, 's3') returning id`, [u.id, key, intent.content_type, head.size, alt || null, filename, poster, publicUrl]);
   await q('update upload_intents set completed_at = now() where key = $1', [key]);
   return NextResponse.json({ id: row[0].id, url: publicUrl, publicUrl, bytes: head.size, poster_id: poster }, { status: 201 });
 }

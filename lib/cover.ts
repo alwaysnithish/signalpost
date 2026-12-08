@@ -3,7 +3,7 @@
 const TAG = /<(img|video)\b[^>]*>/gi;
 const SRC = /\bsrc="([^"]+)"/i;
 const POSTER = /\bposter="([^"]+)"/i;
-// Our own media only: /media/<id> (older uploads) or a direct R2 address under /uploads/. The server later checks the address against the database.
+// Our own media only: /media/<id> (older uploads) or a direct bucket address ending in /uploads/.... The server later checks the address against the database.
 const OWN = /^(\/media\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|https?:\/\/[^"\s]+\/uploads\/[\w./-]+)/i;
 export type MediaRef = { kind: 'image' | 'video'; src: string; poster: string | null };
 
@@ -18,5 +18,5 @@ export function firstMedia(html: string): MediaRef | null {
   }
   return null;
 }
-/** A src that is safe to show in the editor: old /media/<id> addresses get a thumbnail size, R2 addresses are used as they are. */
+/** A src that is safe to show in the editor: old /media/<id> addresses get a thumbnail size, bucket addresses are used as they are. */
 export const previewSrc = (src: string, w = 800) => (src.startsWith('/media/') ? `${src.split('?')[0]}?w=${w}` : src);

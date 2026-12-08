@@ -119,41 +119,55 @@ See `README.md`, section "Status". Also built: /verify, /polls and /daily-digest
 - Database: `pg_dump` as in section 11.
 Set `MEDIA_DIR` and `EVIDENCE_DIR` to paths you back up. The image pipeline needs the `sharp` package, which `npm install` installs automatically.
 
-## Direct uploads to Cloudflare R2 (images and videos)
+## Direct uploads to Backblaze B2 (images and videos), served through Cloudflare
 
-With R2 set up, photos and videos go from the writer's browser straight to Cloudflare. They never pass through this server, so big files cannot slow it down or run it out of memory. Images are shrunk to WebP (max 1200 px wide) in the browser first. The final public address is saved in the database.
+Photos and videos go from the writer's browser straight to a Backblaze B2 bucket. They never pass through this server, so big files cannot slow it down or run it out of memory. Images are shrunk to WebP (max 1200 px wide) in the browser first. Readers get the files through Cloudflare's CDN. The final public address is saved in the database.
 
-1. In Cloudflare, create an R2 bucket. Make it public with a custom domain (best) or the r2.dev address.
-2. Create an R2 API token with "Object Read & Write" for that bucket.
-3. Add these to `.env.local` (and to Render's environment):
+**1. Backblaze**
+- Create a bucket and set it to **Public**. Note its name.
+- On the bucket page, copy the **S3 endpoint** (like `s3.us-west-004.backblazeb2.com`). The region is the middle part, `us-west-004`.
+- Create an **application key** limited to this one bucket, with read and write. Do not use your master key. Keep the key ID and the key.
+- In bucket settings, set the lifecycle rule to "Keep only the last version of the file" so deleted files do not pile up.
+
+**2. Environment** (`.env.local` and Render's environment)
 
 ```
-R2_ACCOUNT_ID=...            # your Cloudflare account ID
-R2_ACCESS_KEY_ID=...
-R2_SECRET_ACCESS_KEY=...
-R2_BUCKET_NAME=...
-R2_PUBLIC_URL=https://media.example.com   # public address of the bucket, no trailing slash
-# optional: R2_MAX_VIDEO_MB=500
+S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+S3_REGION=us-west-004
+S3_ACCESS_KEY_ID=...            # the application key ID
+S3_SECRET_ACCESS_KEY=...        # the application key
+S3_BUCKET_NAME=my-bucket
+S3_PUBLIC_URL=https://cdn.example.com/file/my-bucket   # where readers fetch files, no trailing slash
+# optional: S3_MAX_VIDEO_MB=500
+# optional: S3_LEGACY_PUBLIC_URLS=https://old-media.example.com   # earlier addresses (comma separated) whose posts must keep working
 ```
 
-4. In the bucket's Settings, add this CORS policy (use your real site address). Without it the browser blocks uploads:
+`S3_PUBLIC_URL` may be a bare domain or include a path. Pick one setup:
+- **Simplest:** add a proxied (orange cloud) CNAME in Cloudflare, `cdn` pointing to your bucket's download host (like `f004.backblazeb2.com`), and use `https://cdn.example.com/file/my-bucket`. No rules needed.
+- **Shorter addresses:** use the same CNAME, add a Cloudflare Transform Rule that rewrites the path to `/file/my-bucket` plus the original path, and use `S3_PUBLIC_URL=https://cdn.example.com`.
 
-```json
-[{
-  "AllowedOrigins": ["https://your-site.com"],
-  "AllowedMethods": ["PUT"],
-  "AllowedHeaders": ["content-type", "cache-control"],
-  "ExposeHeaders": ["ETag"],
-  "MaxAgeSeconds": 3600
-}]
+Either way, set Cloudflare SSL/TLS to **Full (strict)**, and add a Cache Rule for `/uploads/*`: eligible for cache, Edge TTL one year, Browser TTL one year. Files are immutable, so this is safe and makes sure caching works even if Backblaze does not repeat the cache header. Traffic from Backblaze to Cloudflare is free under their Bandwidth Alliance.
+
+**3. CORS** (without this the browser blocks uploads). With the Backblaze CLI, using your real site address:
+
+```
+b2 bucket update my-bucket allPublic --cors-rules '[{
+  "corsRuleName": "signalpost-uploads",
+  "allowedOrigins": ["https://your-site.com"],
+  "allowedOperations": ["s3_put", "s3_head", "s3_get"],
+  "allowedHeaders": ["content-type", "cache-control"],
+  "exposeHeaders": ["ETag"],
+  "maxAgeSeconds": 3600
+}]'
 ```
 
-5. Run `node scripts/db.mjs migrate` to add the new tables.
+**4.** Run `node scripts/db.mjs migrate` to add the new tables.
 
-If the `R2_*` values are missing, uploads quietly use the old server upload, so nothing breaks. SVG files and documents (PDF, Word, Excel, PowerPoint) still use the server upload because they need cleaning or checking first.
+If the `S3_*` values are missing, uploads quietly use the old server upload, so nothing breaks. SVG files and documents (PDF, Word, Excel, PowerPoint) still use the server upload because they need cleaning or checking first.
 
 Notes:
-- Uploaded files are immutable and cached for a year, so you never replace a file at the same address; upload a new one.
-- Videos are public files at their R2 address. The player hides the download button, but a determined person can still find the address. For real protection use a streaming service, or a Cloudflare rule on the media domain.
+- After your first upload, check the file's headers: `curl -I https://cdn.example.com/file/my-bucket/uploads/...`. You should see `cache-control: public, max-age=31536000, immutable`, and `cf-cache-status: HIT` on the second request.
+- Uploaded files are immutable and cached for a year, so never replace a file at the same address; upload a new one.
+- Videos are public files at their address. The player hides the download button, but a determined person can still find the address. For real protection use a streaming service.
 - The photo-credit watermark is applied in the browser before upload.
 - Homepage "Latest" and "Trending" are cached for 45 seconds and cleared the moment a post is created, edited, published, withdrawn or deleted.
