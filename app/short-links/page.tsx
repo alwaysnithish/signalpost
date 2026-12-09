@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: { code?: st
         <h1 className="text-2xl font-extrabold">Short links</h1>
         <p className="text-sm text-[var(--muted)]">Make a short address for any published story. The link redirects to the story, and clicks are counted. A removed story's link returns "no longer available".</p>
         {searchParams.error && <p role="alert" className="rounded-md bg-[var(--soft)] p-3 text-sm">{searchParams.error}</p>}
-        <div className="flex gap-2"><input name="id" required placeholder="SP-000123" aria-label="Story ID" className="min-w-0 flex-1 rounded-md border border-[var(--line)] px-4 py-2" /><button className="rounded-md bg-brand px-5 font-semibold text-[var(--bg)]">Create</button></div>
+        <div className="flex gap-2"><input name="id" required placeholder="RS-000123" aria-label="Story ID" className="min-w-0 flex-1 rounded-md border border-[var(--line)] px-4 py-2" /><button className="rounded-md bg-brand px-5 font-semibold text-[var(--bg)]">Create</button></div>
       </form>
       {short && (
         <div className="glass flex flex-wrap items-center justify-between gap-2 rounded-lg p-4" role="status">

@@ -34,7 +34,7 @@ export async function fetchPreview(raw: string): Promise<Preview | null> {
   let url: URL; try { url = new URL(raw); } catch { return null; }
   for (let hop = 0; hop < 4; hop++) {
     await assertPublic(url);
-    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(4000), headers: { 'user-agent': 'SignalPostLinkPreview/1.0', accept: 'text/html' } });
+    const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(4000), headers: { 'user-agent': 'RawSignalLinkPreview/1.0', accept: 'text/html' } });
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { url = new URL(res.headers.get('location')!, url); continue; }
     if (!res.ok || !/text\/html|application\/xhtml/i.test(res.headers.get('content-type') ?? '')) return null;
     const reader = res.body?.getReader(); if (!reader) return null;

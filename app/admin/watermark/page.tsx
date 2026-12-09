@@ -8,7 +8,7 @@ export default async function Page() {
   await requireRole('admin');
   const s = await q<{ key: string; value: unknown }>("select key, value from settings where key in ('watermark_enabled','watermark_text')");
   const on = s.find((x) => x.key === 'watermark_enabled')?.value !== false;
-  const text = String(s.find((x) => x.key === 'watermark_text')?.value ?? 'SignalPost');
+  const text = String(s.find((x) => x.key === 'watermark_text')?.value ?? 'RawSignal');
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-extrabold">Image watermark</h1>

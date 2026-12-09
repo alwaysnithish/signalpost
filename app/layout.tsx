@@ -12,6 +12,7 @@ import DigestCountdown from '@/components/DigestCountdown';
 import RightPanel from '@/components/RightPanel';
 import Footer from '@/components/Footer';
 import CategoryBar from '@/components/CategoryBar';
+import Wordmark from '@/components/Wordmark';
 import { SidePanel, DrawerButton } from '@/components/SidePanel';
 import Shortcuts from '@/components/Shortcuts';
 import BreakingBar from '@/components/BreakingBar';
@@ -166,7 +167,6 @@ export default async function RootLayout({
             <Link
               href="/"
               className="flex items-center gap-2 text-[26px] font-extrabold leading-none tracking-tight"
-              style={{ fontFamily: 'var(--font-display)' }}
             >
               <svg
                 width="22"
@@ -201,7 +201,7 @@ export default async function RootLayout({
                 />
               </svg>
 
-              {config.brand}
+              <Wordmark />
             </Link>
 
             {/* Desktop search */}

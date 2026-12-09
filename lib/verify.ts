@@ -1,6 +1,6 @@
-/** "SP-000123", "sp123" and "123" style input -> the numeric public id, or null. */
+/** "RS-000123", "SP-000123", "rs123" and "123" style input -> the numeric public id, or null. */
 export const parsePublicId = (raw: string): string | null => {
-  const m = raw.trim().match(/^(?:sp-?)?0*(\d{1,12})$/i);
+  const m = raw.trim().match(/^(?:(?:sp|rs)-?)?0*(\d{1,12})$/i);
   return m ? m[1] : null;
 };
 export const STATUS_TEXT: Record<string, string> = {

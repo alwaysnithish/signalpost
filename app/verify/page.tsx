@@ -28,13 +28,13 @@ export default async function Verify({ searchParams }: { searchParams: { id?: st
     <div className="space-y-3">
       <div className="glass rounded-lg p-5">
         <h1 className="mb-1 text-2xl font-extrabold">Verify a story</h1>
-        <p className="mb-3 text-[var(--muted)]">Enter a SignalPost ID (like SP-000123) to confirm a story was published here and see its status.</p>
+        <p className="mb-3 text-[var(--muted)]">Enter a RawSignal ID (like RS-000123) to confirm a story was published here and see its status.</p>
         <form method="get" className="flex gap-2" role="search">
-          <input name="id" defaultValue={raw} placeholder="SP-000123" aria-label="Story ID" className="min-w-0 flex-1 rounded-md border border-[var(--line)] px-4 py-2" />
+          <input name="id" defaultValue={raw} placeholder="RS-000123" aria-label="Story ID" className="min-w-0 flex-1 rounded-md border border-[var(--line)] px-4 py-2" />
           <button className="rounded-md bg-brand px-5 font-semibold text-[var(--bg)]">Check</button>
         </form>
       </div>
-      {raw && !num && <p role="alert" className="glass rounded-md p-4">That does not look like a SignalPost ID. Use the form SP-000123.</p>}
+      {raw && !num && <p role="alert" className="glass rounded-md p-4">That does not look like a RawSignal ID. Use the form RS-000123.</p>}
       {failed && <p role="alert" className="glass rounded-md p-4">The check could not be completed. Try again shortly.</p>}
       {num && !failed && !rec && <p role="status" className="glass rounded-md p-4"><span className="chip">Not found</span> No published story has the ID {formatPublicId(num)}.</p>}
       {rec && (

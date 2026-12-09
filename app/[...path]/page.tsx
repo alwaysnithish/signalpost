@@ -79,6 +79,8 @@ export default async function ArticlePage({ params }: Props) {
   }
   const other = a.langs.find((l) => l !== a.lang);
   const text = a.body_html.replace(/<[^>]*>/g, ' ');
+  // The first picture or video in a post becomes its cover automatically. If the body already shows it, a banner above would repeat it.
+  const coverInBody = !!a.cover_id && ((!!a.cover_url && a.body_html.includes(a.cover_url)) || a.body_html.includes(`/media/${a.cover_id}`));
   const hasBody = text.trim().length > 0 || /<(img|video|iframe|figure)\b/i.test(a.body_html); // a post can be just a video or a picture
   const minutes = Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 200));
   const [fixes, related, views, wm, digest, siblings, hot] = await Promise.all([
@@ -134,11 +136,11 @@ export default async function ArticlePage({ params }: Props) {
           {a.category && <><span aria-hidden="true">›</span><Link href={`/categories/${a.category}`} className="hover:text-[var(--tx)] hover:underline">{a.category.replace(/-/g, ' ')}</Link></>}
         </nav>
         <header className="flex items-center gap-3">
-          <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[var(--bl)] text-sm font-extrabold text-[var(--bg)]">SP</span>
+          <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[var(--bl)] text-sm font-extrabold text-[var(--bg)]">{config.brand.replace(/[^A-Z]/g, '').slice(0, 2) || config.brand.slice(0, 2).toUpperCase()}</span>
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <b>{config.brand} Desk</b>
             <span className="text-[var(--mu)]">
-              {a.published_at && <TimeAgo iso={a.published_at} lang={a.lang} />} · {minutes} {tx.min} · {views.toLocaleString(a.lang === 'te' ? 'te-IN' : 'en-IN')} {tx.views}
+              {a.published_at && <TimeAgo iso={a.published_at} lang={a.lang} />} · {minutes} {tx.min} · {views.toLocaleString(a.lang === 'te' ? 'te-IN' : 'en-IN')} {views === 1 && a.lang !== 'te' ? 'view' : tx.views}
             </span>
           </div>
         </header>
@@ -152,7 +154,7 @@ export default async function ArticlePage({ params }: Props) {
         <h1 className="headline mt-3 text-[30px] font-bold leading-[1.2] md:text-[40px]">{a.title}</h1>
         {a.summary && <p className="mt-3 text-[19px] leading-relaxed text-[var(--t2)]">{a.summary}</p>}
 
-                {a.cover_id && (
+        {a.cover_id && !coverInBody && (
           <figure className="mt-6">
             <img src={a.cover_url ?? `/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="w-full rounded-md object-cover" />
           </figure>

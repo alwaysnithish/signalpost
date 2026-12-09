@@ -54,21 +54,21 @@ export default function ActionRow({ articleId, href, code, reactions, comments, 
 
   const signedOut = s !== null && !s.signedIn;
   const likes = s ? (s.counts.like ?? 0) : reactions;
-  const btn = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition active:scale-95 hover:bg-[var(--sf)] ${on ? 'font-bold text-[var(--bl)]' : 'text-[var(--mu)]'}`;
+  const btn = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] tabular-nums transition active:scale-95 hover:bg-[var(--sf)] ${on ? 'font-bold text-[var(--bl)]' : 'text-[var(--mu)]'}`;
 
   return (
-    <div ref={ref} className="mt-3 flex flex-wrap items-center gap-1 px-1" aria-label="Actions">
+    <div ref={ref} className="mt-2 -mx-2 flex items-center justify-between" aria-label="Actions">
       <button type="button" onClick={() => act('like')} aria-pressed={s?.mine === 'like'} title={signedOut ? 'Sign in to react' : undefined} className={btn(s?.mine === 'like')}>
         <I d={LIKE} />{short(likes)}<span className="sr-only">likes</span>
       </button>
       <Link href={`${href}#comments`} className={btn(false)}><I d={MSG} />{short(comments)}<span className="sr-only">comments</span></Link>
-      <span className={btn(false)} aria-label={`${views} views`}><I d={BARS} />{short(views)}</span>
+      <span className={btn(false)} aria-label={`${views} ${views === 1 ? 'view' : 'views'}`}><I d={BARS} />{short(views)}</span>
       <button type="button" onClick={() => act('save')} aria-pressed={!!s?.saved} title={signedOut ? 'Sign in to save' : undefined} className={btn(!!s?.saved)}>
-        <I d={MARK} />{s?.saved ? 'Saved' : 'Save'}
+        <I d={MARK} /><span className="hidden sm:inline">{s?.saved ? 'Saved' : 'Save'}</span>
       </button>
-      <button type="button" onClick={share} className={btn(false)}><I d={SHARE} />Share</button>
+      <button type="button" onClick={share} className={btn(false)}><I d={SHARE} /><span className="hidden sm:inline">Share</span></button>
       {note && <span role="status" className="text-xs text-[var(--mu)]">{note}</span>}
-      <span className="ml-auto"><HideButton articleId={articleId} /></span>
+      <span><HideButton articleId={articleId} /></span>
     </div>
   );
 }

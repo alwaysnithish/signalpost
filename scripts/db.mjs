@@ -1,17 +1,9 @@
-import pg from 'pg';
 import fs from 'node:fs';
-for (const f of ['.env.local', '.env']) {
-  if (!fs.existsSync(f)) continue;
-  for (const line of fs.readFileSync(f, 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
-  }
-}
+import { connect, explain } from './dbclient.mjs';
 const cmd = process.argv[2];
-const url = process.env.DATABASE_URL;
-if (!url) { console.error('DATABASE_URL is not set'); process.exit(1); }
-const c = new pg.Client({ connectionString: url });
-await c.connect();
+let c;
+try { c = await connect(); }
+catch (e) { console.error('Could not connect to the database:', explain(e, null)); console.error('  (' + (e.code ?? e.message) + ')'); process.exit(1); }
 try {
   if (cmd === 'migrate') {
     await c.query('create table if not exists _migrations (name text primary key, applied_at timestamptz default now())');
@@ -25,7 +17,7 @@ try {
     const cats = [['india','India','భారతదేశం'],['international','International','అంతర్జాతీయం'],['telangana','Telangana','తెలంగాణ'],['andhra-pradesh','Andhra Pradesh','ఆంధ్రప్రదేశ్'],['politics','Politics','రాజకీయాలు'],['business','Business','వ్యాపారం'],['technology','Technology','సాంకేతికం'],['sports','Sports','క్రీడలు'],['entertainment','Entertainment','వినోదం'],['viral','Viral','వైరల్']];
     for (const [i, [s, en, te]] of cats.entries())
       await c.query('insert into categories(slug,name_en,name_te,sort_order) values($1,$2,$3,$4) on conflict (slug) do nothing', [s, en, te, i]);
-    const set = { digest_time: '21:00', timezone: 'Asia/Kolkata', digest_per_category: 10, brand_name: 'SignalPost', ai_enabled: false, ai_model: 'gemini-2.5-flash-lite', blocked_terms: [] };
+    const set = { digest_time: '21:00', timezone: 'Asia/Kolkata', digest_per_category: 10, brand_name: 'RawSignal', ai_enabled: false, ai_model: 'gemini-2.5-flash-lite', blocked_terms: [] };
     for (const [k, v] of Object.entries(set))
       await c.query('insert into settings(key,value) values($1,$2) on conflict (key) do nothing', [k, JSON.stringify(v)]);
     console.log('seeded categories and settings');

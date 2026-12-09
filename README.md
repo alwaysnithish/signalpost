@@ -1,4 +1,4 @@
-# SignalPost
+# RawSignal
 
 Start with **SETUP.md** (setup, run commands, domains, deployment).
 
@@ -80,7 +80,7 @@ Checked against the approved artifact and the code, then fixed:
 - Dark theme uses the exact colour values you specified. Light glass borders and shadows are softer, and sections have more padding and rounder corners.
 - Left menu: Explore (Home, Search, Topics, Live, Daily Digest); You (Alerts, Saved, Communities, Polls, Profile); Create (Studio, plus Analytics for admins). Account moved into Profile, where Sign out now lives.
 - Centre column: the lead banner and Rising strip are removed. Edit interests lives in Profile.
-- Feed cards show views, likes, comments, save and share. Story pages show "SignalPost Desk · time ago · read time · views".
+- Feed cards show views, likes, comments, save and share. Story pages show "RawSignal Desk · time ago · read time · views".
 - For you ranks by interest first, then by a score: views + 3×reactions + 2×comments, divided by the story's age.
 - Comments: you can delete your own. Admins can delete any comment.
 - Drafts (and stories still in review) can be deleted by their author or an admin from the edit page.

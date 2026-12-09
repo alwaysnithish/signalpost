@@ -1,4 +1,4 @@
-# SignalPost: setup and run guide
+# RawSignal: setup and run guide
 
 Works on any domain. No domain name is written in the code. By default the site uses whatever address it is opened on.
 
@@ -8,13 +8,13 @@ Works on any domain. No domain name is written in the code. By default the site 
 - Disk and time: `npm install` downloads roughly 100-150 MB and uses roughly 400-600 MB on disk.
 
 ## 2. Create the database (once)
-1. In Neon, create a **new** project or a **new database** (for example `signalpost`). Do not reuse a database that another app uses: the migrations create tables named `users`, `sessions`, and so on.
+1. In Neon, create a **new** project or a **new database** (for example `rawsignal`). Do not reuse a database that another app uses: the migrations create tables named `users`, `sessions`, and so on.
 2. Copy the connection string. It looks like `postgresql://user:password@host/dbname?sslmode=require`.
 
 ## 3. Install and configure
 ```bash
-unzip signalpost.zip
-cd signalpost
+unzip rawsignal.zip
+cd rawsignal
 npm install
 cp .env.example .env.local        # Windows (cmd): copy .env.example .env.local
 ```
@@ -152,7 +152,7 @@ Either way, set Cloudflare SSL/TLS to **Full (strict)**, and add a Cache Rule fo
 
 ```
 b2 bucket update my-bucket allPublic --cors-rules '[{
-  "corsRuleName": "signalpost-uploads",
+  "corsRuleName": "rawsignal-uploads",
   "allowedOrigins": ["https://your-site.com"],
   "allowedOperations": ["s3_put", "s3_head", "s3_get"],
   "allowedHeaders": ["content-type", "cache-control"],
@@ -171,3 +171,38 @@ Notes:
 - Videos are public files at their address. The player hides the download button, but a determined person can still find the address. For real protection use a streaming service.
 - The photo-credit watermark is applied in the browser before upload.
 - Homepage "Latest" and "Trending" are cached for 45 seconds and cleared the moment a post is created, edited, published, withdrawn or deleted.
+
+## Running locally behind a proxy (school or office network)
+
+Node does not use your network's proxy settings by itself, so the database (Neon) could not be reached and pages looked empty. RawSignal now handles this. Tell it your proxy and it tunnels the database connection through it.
+
+1. Put your proxy in `.env.local` (copy the address from your browser's network settings or ask your network admin):
+
+```
+HTTPS_PROXY=http://proxy.example.edu:3128
+# with a login (URL-encode special characters in the password, for example @ becomes %40):
+# HTTPS_PROXY=http://student:p%40ssword@proxy.example.edu:3128
+NO_PROXY=localhost,127.0.0.1
+```
+
+2. If the proxy re-signs HTTPS traffic with its own certificate (you will see "self-signed certificate" errors), ask for its CA file and start with it. This one must be set in the terminal, not in `.env.local`:
+
+```
+export NODE_EXTRA_CA_CERTS=/path/to/proxy-ca.pem
+```
+
+3. Run `npm install` once (new packages), then `npm run db:check`. It checks your settings, the proxy, and the database step by step, and tells you in plain words what to fix. While the app runs, open http://localhost:3000/api/health for the same answer. If a query fails, the terminal prints one clear line starting with `[db]`.
+
+4. `npm run db:migrate`, `db:seed` and the other database commands use the same proxy settings.
+
+Alternative, no proxy needed: run Postgres on your own computer and point `DATABASE_URL` at it. The app uses the ordinary Postgres driver automatically when the address is `localhost`:
+
+```
+docker run -d --name rawsignal-db -e POSTGRES_PASSWORD=dev -p 5432:5432 postgres:16
+# .env.local
+DATABASE_URL=postgresql://postgres:dev@localhost:5432/postgres
+```
+
+Then `npm run db:migrate && npm run db:seed`.
+
+Notes: `npm install` itself needs the proxy too (`npm config set proxy http://proxy.example.edu:3128` and `npm config set https-proxy http://proxy.example.edu:3128`). A "Failed to download the stylesheet" font warning from `npm run dev` on a blocked network is harmless; fonts just fall back until the network allows them. Proxies that need Windows (NTLM) logins are not supported directly; use a local helper such as cntlm.

@@ -150,6 +150,10 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
   const body = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const savedRange = useRef<Range | null>(null);
+  // Undo/redo history for the story text, one stack per language. Typing is grouped (one step per pause), inserts and formatting are one step each.
+  const hist = useRef<Record<Lang, { stack: string[]; i: number }>>({ en: { stack: [], i: -1 }, te: { stack: [], i: -1 } });
+  const histTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [, setHv] = useState(0);
   const sRef = useRef(s);
   sRef.current = s;
 
@@ -166,12 +170,46 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
     setStatus('Image ready. Save to keep it.');
   }
   const update = (patch: Partial<Tr>) => { setS((p) => ({ ...p, tr: { ...p.tr, [lang]: { ...p.tr[lang], ...patch } } })); setDirty(true); };
-  const onBodyInput = () => { if (body.current) update({ body: body.current.innerHTML }); };
+  const record = (html: string, l: Lang = lang) => {
+    const h = hist.current[l];
+    if (h.stack[h.i] === html) return;
+    h.stack = h.stack.slice(0, h.i + 1); h.stack.push(html);
+    if (h.stack.length > 200) h.stack.shift();
+    h.i = h.stack.length - 1; setHv((v) => v + 1);
+  };
+  const flushHistory = () => { clearTimeout(histTimer.current); histTimer.current = undefined; if (body.current) record(body.current.innerHTML); };
+  const onBodyInput = () => {
+    if (!body.current) return;
+    update({ body: body.current.innerHTML });
+    const l = lang; clearTimeout(histTimer.current);
+    histTimer.current = setTimeout(() => { histTimer.current = undefined; if (body.current) record(body.current.innerHTML, l); }, 450);
+  };
+  const commitBody = () => { onBodyInput(); flushHistory(); }; // for inserts and formatting: one undo step each
+  const applyHtml = (html: string) => {
+    const el = body.current; if (!el) return;
+    el.innerHTML = html; update({ body: html });
+    const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+    const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r); el.focus();
+  };
+  const undo = () => { flushHistory(); const h = hist.current[lang]; if (h.i > 0) { h.i--; applyHtml(h.stack[h.i]); setHv((v) => v + 1); } };
+  const redo = () => { flushHistory(); const h = hist.current[lang]; if (h.i < h.stack.length - 1) { h.i++; applyHtml(h.stack[h.i]); setHv((v) => v + 1); } };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
+  };
+  const canUndo = hist.current[lang].i > 0, canRedo = hist.current[lang].i < hist.current[lang].stack.length - 1;
 
   // Put the stored body into the editable area when the language or mode changes (not on every keystroke, so the caret stays put).
   useEffect(() => {
     if (mode === 'write' && body.current && body.current.innerHTML !== sRef.current.tr[lang].body) body.current.innerHTML = sRef.current.tr[lang].body;
+    if (mode === 'write' && body.current) record(body.current.innerHTML); // first entry in this language's history
   }, [lang, mode]);
+  // A change that did not come from typing (a restored version) shows up in the text area and can be undone.
+  useEffect(() => {
+    const el = body.current;
+    if (mode === 'write' && el && document.activeElement !== el && el.innerHTML !== cur.body) { el.innerHTML = cur.body; record(cur.body); }
+  }, [cur.body, mode]);
 
   // Floating format bar on text selection, and the "+" insert button on an empty line.
   useEffect(() => {
@@ -200,7 +238,7 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
     return () => document.removeEventListener('selectionchange', onSel);
   }, [mode, lang]);
 
-  const fmt = (cmd: string, v?: string) => { body.current?.focus(); document.execCommand(cmd, false, v); onBodyInput(); };
+  const fmt = (cmd: string, v?: string) => { body.current?.focus(); document.execCommand(cmd, false, v); commitBody(); };
   const link = () => { setDlg({ kind: 'link', text: savedRange.current?.toString() ?? '' }); };
   const onPaste = (e: React.ClipboardEvent) => {
     const t = e.clipboardData.getData('text/plain').trim();
@@ -216,7 +254,7 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
     const sel = window.getSelection();
     if (savedRange.current && sel) { sel.removeAllRanges(); sel.addRange(savedRange.current); }
     document.execCommand('insertHTML', false, html);
-    onBodyInput(); setDlg(null); setPlus(null);
+    commitBody(); setDlg(null); setPlus(null);
   };
 
   // Save: create a new story the first time, then update it. Autosave runs after a short pause.
@@ -297,6 +335,12 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
           <button role="tab" aria-selected={lang === 'en'} className={pill(lang === 'en')} onClick={() => setLang('en')}>English</button>
           <button role="tab" aria-selected={lang === 'te'} lang="te" className={pill(lang === 'te')} onClick={() => setLang('te')}>తెలుగు</button>
         </div>
+        {mode === 'write' && (
+          <div className="flex gap-1" role="group" aria-label="History">
+            <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" className={`${pill(false)} disabled:opacity-40`}>↶ Undo</button>
+            <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" className={`${pill(false)} disabled:opacity-40`}>↷ Redo</button>
+          </div>
+        )}
         <span className="ml-auto text-xs text-[var(--mu)]" aria-live="polite">{status}</span>
         <button className={pill(false) + ' border border-[var(--line)]'} onClick={loadRevisions}>History</button>
         <button className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-[var(--bg)]" onClick={() => save()}>Save</button>
@@ -338,7 +382,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
           <div ref={wrap} className="relative">
             {(!cur.body || cur.body === '<br>') && <p className="mb-2 text-sm text-[var(--mu)]">Start writing. Select text for formatting, or press + on an empty line to add an image, video, embed, table or divider.</p>}
             <div ref={body} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={`Story text (${lang})`} lang={lang}
-              onInput={onBodyInput} onBlur={onBodyInput} onPaste={onPaste}
+              onInput={onBodyInput} onBlur={onBodyInput} onPaste={onPaste} onKeyDown={onKey}
               className="article min-h-[360px] text-[1.2rem] leading-[1.8] outline-none" />
             {tb && (
               <div role="toolbar" aria-label="Formatting" className="glass absolute z-20 flex -translate-x-1/2 gap-0.5 rounded-full p-1 shadow-xl" style={{ left: tb.x, top: tb.y }}
@@ -362,7 +406,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<table><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>')}>Table</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<hr>')}>Divider</button>
-                  <button type="button" className={tool} onClick={() => { body.current?.focus(); document.execCommand('insertUnorderedList'); onBodyInput(); }}>List</button>
+                  <button type="button" className={tool} onClick={() => { body.current?.focus(); document.execCommand('insertUnorderedList'); commitBody(); }}>List</button>
                 </div>
               </div>
             )}

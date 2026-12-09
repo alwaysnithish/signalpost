@@ -5,5 +5,5 @@ export const config = {
   languages: ['en', 'te'] as const,
 };
 export type Lang = (typeof config.languages)[number];
-export const formatPublicId = (n: number | string) => `SP-${String(n).padStart(6, '0')}`;
+export const formatPublicId = (n: number | string) => `RS-${String(n).padStart(6, '0')}`;
 export const articlePath = (lang: Lang, slug: string) => `${lang === 'te' ? '/te' : ''}/${encodeURIComponent(slug)}`;

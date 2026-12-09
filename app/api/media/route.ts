@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   // Images: store the original (SVG sanitized) and make optimized WebP/AVIF copies. GIF and SVG are served as-is at full size and as WebP thumbnails.
   const wm = await q<{ key: string; value: unknown }>("select key, value from settings where key in ('watermark_enabled','watermark_text')").catch(() => []);
   const enabled = wm.find((x) => x.key === 'watermark_enabled')?.value !== false && d.mime !== 'image/svg+xml';
-  const text = String(wm.find((x) => x.key === 'watermark_text')?.value ?? 'SignalPost');
+  const text = String(wm.find((x) => x.key === 'watermark_text')?.value ?? 'RawSignal');
   let variants;
   try { variants = await makeVariants(buf, enabled ? text : null); }
   catch { return NextResponse.json({ error: 'This file could not be processed as an image.' }, { status: 422 }); }

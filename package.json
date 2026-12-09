@@ -1,5 +1,5 @@
 {
-  "name": "signalpost",
+  "name": "rawsignal",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,18 +13,22 @@
     "db:seed": "node scripts/db.mjs seed",
     "db:size": "node scripts/db.mjs size",
     "db:grant": "node scripts/db.mjs grant",
-    "db:cleanup": "node scripts/db.mjs cleanup"
+    "db:cleanup": "node scripts/db.mjs cleanup",
+    "db:check": "node scripts/db-check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
     "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@neondatabase/serverless": "0.10.4",
+    "https-proxy-agent": "^7.0.6",
     "next": "14.2.15",
     "nodemailer": "6.9.16",
+    "pg": "^8.13.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "sanitize-html": "2.13.1",
-    "sharp": "0.33.5"
+    "sharp": "0.33.5",
+    "ws": "^8.23.1"
   },
   "overrides": {
     "typescript": "5.6.3",
@@ -36,8 +40,8 @@
     "@types/pg": "8.11.10",
     "@types/react": "18.3.11",
     "@types/sanitize-html": "2.13.0",
+    "@types/ws": "^8.18.2",
     "autoprefixer": "10.4.20",
-    "pg": "8.13.0",
     "postcss": "8.4.47",
     "tailwindcss": "3.4.13",
     "typescript": "5.6.3",
