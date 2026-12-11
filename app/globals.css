@@ -18,8 +18,8 @@
   --ok:#0b7a4b;
   --wr:#b45309;
   --er:#b42318;
-  --font-ui:Inter,"Noto Sans Telugu",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-display:Newsreader,"Noto Serif Telugu",Georgia,"Times New Roman",serif;
+  --font-ui:"Inter Variable",Inter,"Noto Sans Telugu Variable","Noto Sans Telugu",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-display:"Newsreader Variable",Newsreader,"Noto Serif Telugu Variable","Noto Serif Telugu",Georgia,"Times New Roman",serif;
   color-scheme:light;
 }
 
@@ -359,7 +359,7 @@ input,select,textarea {
 
 .article {
   font-family:var(--font-display);
-  font-size:1.2rem;
+  font-size: calc(1.2rem * var(--article-scale, 1));
   line-height:1.75;
   font-variation-settings:"opsz" 16;
   hanging-punctuation:first;
@@ -499,3 +499,8 @@ button[disabled] {
 /* Section tabs: a bit more presence, easier to tap. */
 .tabs a { font-size: 15.5px; letter-spacing: -.005em; }
 .chip { letter-spacing: .01em; }
+
+/* Reading progress bar and skip link. */
+.read-progress { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 3px; background: var(--bl); transform-origin: 0 50%; pointer-events: none; }
+.skip-link { position: fixed; left: .75rem; top: -4rem; z-index: 100; padding: .6rem 1rem; border-radius: 8px; background: var(--bl); color: var(--bg); font-weight: 600; transition: top .15s ease; }
+.skip-link:focus { top: .75rem; }

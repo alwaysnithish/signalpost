@@ -7,6 +7,7 @@ import { firstMedia } from '@/lib/cover';
 import { coverIdFor } from '@/lib/mediaRef';
 import { shortCode } from '@/lib/shortcode';
 import VideoGuard from '@/components/VideoGuard';
+import ReaderTools from '@/components/ReaderTools';
 import { q } from '@/lib/db';
 import { sanitize } from '@/lib/sanitize';
 import { articlePath, config, formatPublicId, type Lang } from '@/lib/config';
@@ -39,7 +40,7 @@ async function socialImage(a: NonNullable<Awaited<ReturnType<typeof getBySlug>>>
     const m = firstMedia(a.body_html);
     if (m) id = await coverIdFor(m).catch(() => null);
   }
-  return id ? `${origin}/media/${id}?og=1` : `${origin}/og-default.png`;
+  return id ? `${origin}/media/${id}?og=1` : `${origin}/og/${a.public_id}?l=${a.lang}`;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -153,6 +154,8 @@ export default async function ArticlePage({ params }: Props) {
 
         <h1 className="headline mt-3 text-[30px] font-bold leading-[1.2] md:text-[40px]">{a.title}</h1>
         {a.summary && <p className="mt-3 text-[19px] leading-relaxed text-[var(--t2)]">{a.summary}</p>}
+
+        <ReaderTools lang={a.lang} title={a.title} />
 
         {a.cover_id && !coverInBody && (
           <figure className="mt-6">

@@ -206,3 +206,11 @@ DATABASE_URL=postgresql://postgres:dev@localhost:5432/postgres
 Then `npm run db:migrate && npm run db:seed`.
 
 Notes: `npm install` itself needs the proxy too (`npm config set proxy http://proxy.example.edu:3128` and `npm config set https-proxy http://proxy.example.edu:3128`). A "Failed to download the stylesheet" font warning from `npm run dev` on a blocked network is harmless; fonts just fall back until the network allows them. Proxies that need Windows (NTLM) logins are not supported directly; use a local helper such as cntlm.
+
+## Feeds, sitemaps and share cards (for reach)
+
+- **RSS feeds:** `/feed.xml` (English), `/te/feed.xml` (Telugu), and one per section at `/categories/<section>/feed.xml` (add `?lang=te` for Telugu). Browsers and feed readers find them automatically.
+- **Sitemaps:** `/sitemap.xml` (everything) and `/news-sitemap.xml` (stories from the last 48 hours, in Google News format). Submit both in Google Search Console, and apply for Google Publisher Center to get into Google News and Discover.
+- **Share cards:** a story with a photo uses it for WhatsApp, Telegram, Facebook and X previews. A story without one gets a branded card with its headline, in English or Telugu, made at `/og/<story number>`.
+- **Fonts** are bundled with the site (Inter, Newsreader, Noto Sans/Serif Telugu), so pages never ask Google for fonts and nothing blocks them.
+- **Security headers** (no sniffing, no framing, strict referrer, locked-down browser features, HSTS in production) are set for every page in `next.config.js`. A Content-Security-Policy is deliberately left out until it can be written against your real domains.

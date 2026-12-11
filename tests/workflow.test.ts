@@ -7,10 +7,10 @@ describe('workflow rules', () => {
     expect(checkTransition('submit', { id: 'w1', roles: ['writer'] }, art('draft')).ok).toBe(true);
     expect(checkTransition('submit', { id: 'w2', roles: ['writer'] }, art('draft')).ok).toBe(false);
   });
-  it('lets an admin approve and publish their own story; others still cannot', () => {
+  it('blocks an admin from approving or publishing their own story', () => {
   const admin = { id: 'w1', roles: ['writer', 'admin'] as ('writer' | 'admin')[] };
-  expect(checkTransition('approve', admin, art('review'))).toMatchObject({ ok: true });
-  expect(checkTransition('publish', admin, art('approved'))).toMatchObject({ ok: true });
+  expect(checkTransition('approve', admin, art('review'))).toMatchObject({ ok: false, status: 403 });
+  expect(checkTransition('publish', admin, art('approved'))).toMatchObject({ ok: false, status: 403 });
   const editor = { id: 'w1', roles: ['writer', 'editor', 'publisher'] as ('writer' | 'editor' | 'publisher')[] };
   expect(checkTransition('approve', editor, art('review'))).toMatchObject({ ok: false, status: 403 });
 });

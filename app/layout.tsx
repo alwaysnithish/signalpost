@@ -1,4 +1,9 @@
 import Link from 'next/link';
+// Locally bundled fonts: no external Google Fonts request.
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/newsreader/opsz.css';
+import '@fontsource-variable/noto-sans-telugu/wght.css';
+import '@fontsource-variable/noto-serif-telugu/wght.css';
 import './globals.css';
 import type { ReactNode } from 'react';
 
@@ -119,19 +124,8 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Fonts */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,700;6..72,800&family=Noto+Sans+Telugu:wght@400;500;600;700&family=Noto+Serif+Telugu:wght@400;700&display=swap"
-        />
-
+        <link rel="alternate" type="application/rss+xml" title="RawSignal English" href="/feed.xml" />
+        <link rel="alternate" type="application/rss+xml" title="RawSignal Telugu" href="/te/feed.xml" />
         {/* Theme initialization */}
         <script
           dangerouslySetInnerHTML={{
@@ -141,6 +135,7 @@ export default async function RootLayout({
       </head>
 
       <body>
+        <a href="#main" className="skip-link">Skip to content</a>
         {/* Breaking news banner */}
         <BreakingBar initial={breaking} />
 
@@ -287,7 +282,7 @@ export default async function RootLayout({
           </SidePanel>
 
           {/* Main content */}
-          <main className="w-full max-w-[680px] space-y-4 py-5">
+          <main id="main" tabIndex={-1} className="w-full max-w-[680px] space-y-4 py-5 outline-none">
             {children}
           </main>
 

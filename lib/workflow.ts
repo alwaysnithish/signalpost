@@ -21,7 +21,7 @@ export function checkTransition(action: string, actor: { id: string; roles: Role
   if (!rule) return { ok: false, status: 400, error: 'Unknown action.' };
   if (!can(actor.roles, rule.perm)) return { ok: false, status: 403, error: 'Your role cannot do this.' };
   if (rule.guard === 'author' && art.author_id !== actor.id && !actor.roles.includes('admin')) return { ok: false, status: 403, error: 'Only the author or an admin can submit this story.' };
-  if (rule.guard === 'notAuthor' && art.author_id === actor.id && !actor.roles.includes('admin'))
+  if (rule.guard === 'notAuthor' && art.author_id === actor.id)
   return { ok: false, status: 403, error: 'You cannot approve or publish your own story.' };
   if (!rule.from.includes(art.status)) return { ok: false, status: 409, error: `This story is ${art.status}; it cannot do that now.` };
   return { ok: true, rule };

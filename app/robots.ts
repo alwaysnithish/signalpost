@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
   const o = originOf(headers());
   return {
     rules: [{ userAgent: '*', allow: '/', disallow: ['/studio', '/admin', '/api', '/account', '/me', '/notifications', '/short-links', '/support/track'] }],
-    sitemap: `${o}/sitemap.xml`,
+    sitemap: [`${o}/sitemap.xml`, `${o}/news-sitemap.xml`],
   };
 }
