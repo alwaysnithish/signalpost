@@ -7,7 +7,7 @@ export async function GET() {
   const u = await getUser();
   if (!u || !u.roles.includes('admin')) return new Response('Forbidden', { status: 403 });
   const t = (await q<{ value: unknown }>("select value from settings where key = 'watermark_text'"))[0]?.value;
-  const text = typeof t === 'string' && t ? t : 'RawSignal';
+  const text = typeof t === 'string' && t ? t : 'Raw Signal';
   const w = 800, h = 500;
   const img = await sharp({ create: { width: w, height: h, channels: 3, background: '#1d4ed8' } })
     .composite([{ input: watermarkSvg(w, h, text), gravity: 'southeast' }]).webp({ quality: 80 }).toBuffer();

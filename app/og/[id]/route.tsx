@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { q } from '@/lib/db';
 import { config } from '@/lib/config';
+import { LOGO_WHITE, LOGO_RED } from '@/components/LogoMark';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,11 +40,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '60px 72px', color: '#fff', background: 'linear-gradient(135deg, #12306b 0%, #1a3c7a 55%, #0e2550 100%)', fontFamily: 'Inter, Noto Sans Telugu' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-end', marginRight: 18 }}>
-              <div style={{ width: 14, height: 30, background: '#fff', borderRadius: 3, marginRight: 6 }} />
-              <div style={{ width: 14, height: 48, background: '#fff', borderRadius: 3, marginRight: 6 }} />
-              <div style={{ width: 14, height: 68, background: '#fff', borderRadius: 3 }} />
-            </div>
+            <svg width="64" height="64" viewBox="0 0 200 200" style={{ marginRight: 16 }}>
+              <rect width="200" height="200" rx="44" fill="#0b1e2d" stroke="rgba(255,255,255,.35)" strokeWidth="4" />
+              <path d={LOGO_WHITE} fill="#fff" />
+              <path d={LOGO_RED} fill="#e5533d" />
+            </svg>
             <div style={{ display: 'flex', fontFamily: 'Newsreader', fontSize: 46, fontWeight: 700, letterSpacing: -1 }}>{config.brand}</div>
           </div>
           {r?.category ? <div style={{ display: 'flex', padding: '8px 22px', borderRadius: 999, border: '2px solid rgba(255,255,255,.55)', fontSize: 26, fontWeight: 600 }}>{r.category}</div> : null}

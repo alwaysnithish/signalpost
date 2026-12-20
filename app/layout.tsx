@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { config } from '@/lib/config';
 import { activeCategories } from '@/lib/articles';
 import { activeBreaking } from '@/lib/breaking';
-
+import { getSocial } from '@/lib/social';
 import { LeftPanel, BottomNav, ThemeToggle } from '@/components/Nav';
 import Consent from '@/components/Consent';
 import DigestCountdown from '@/components/DigestCountdown';
@@ -18,6 +18,11 @@ import RightPanel from '@/components/RightPanel';
 import Footer from '@/components/Footer';
 import CategoryBar from '@/components/CategoryBar';
 import Wordmark from '@/components/Wordmark';
+import LogoMark from '@/components/LogoMark';
+import ScrollHeader from '@/components/ScrollHeader';
+import LangSwitch from '@/components/LangSwitch';
+import BackToTop from '@/components/BackToTop';
+import RouteProgress from '@/components/RouteProgress';
 import { SidePanel, DrawerButton } from '@/components/SidePanel';
 import Shortcuts from '@/components/Shortcuts';
 import BreakingBar from '@/components/BreakingBar';
@@ -28,28 +33,27 @@ import { getUser } from '@/lib/auth';
 import { q } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
+// Pages render per request, but the short-lived feed cache (lib/feedCache.ts) must still work, so allow the data cache explicitly.
 export const fetchCache = 'default-cache';
 
 export const viewport = {
   themeColor: [
-    {
-      media: '(prefers-color-scheme: light)',
-      color: '#ffffff',
-    },
-    {
-      media: '(prefers-color-scheme: dark)',
-      color: '#16181d',
-    },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b1e2d' },
   ],
 };
 
 export const metadata = {
-  ...(config.siteUrl
-    ? { metadataBase: new URL(config.siteUrl) }
-    : {}),
-  title: {
-    default: config.brand,
-    template: `%s | ${config.brand}`,
+  ...(config.siteUrl ? { metadataBase: new URL(config.siteUrl) } : {}),
+  title: { default: config.brand, template: `%s | ${config.brand}` },
+  // Lets feed readers and browsers find the RSS feeds.
+  alternates: {
+    types: {
+      'application/rss+xml': [
+        { url: '/feed.xml', title: `${config.brand} (English)` },
+        { url: '/te/feed.xml', title: `${config.brand} (తెలుగు)` },
+      ],
+    },
   },
 };
 
@@ -67,242 +71,92 @@ try {
 document.documentElement.classList.add('js');
 `;
 
-const Lang = () => (
-  <nav
-    aria-label="Language"
-    className="flex items-center text-sm font-medium"
-  >
-    <Link
-      href="/"
-      hrefLang="en"
-      className="rounded px-2.5 py-1 text-[var(--t2)] hover:bg-[var(--soft)]"
-    >
-      EN
-    </Link>
-
-    <Link
-      href="/te"
-      hrefLang="te"
-      lang="te"
-      className="rounded px-2.5 py-1 text-[var(--t2)] hover:bg-[var(--soft)]"
-    >
-      తెలుగు
-    </Link>
-  </nav>
-);
-
-export default async function RootLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const [cats, u, dt, breaking] = await Promise.all([
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const [cats, u, dt, breaking, social] = await Promise.all([
     activeCategories().catch(() => []),
     getUser().catch(() => null),
-
-    q<{ value: unknown }>(
-      "select value from settings where key = 'digest_time'"
-    ).catch(() => []),
-
+    q<{ value: unknown }>("select value from settings where key = 'digest_time'").catch(() => []),
     activeBreaking(),
+    getSocial().catch(() => ({})),
   ]);
 
   const unread = u
-    ? (
-        await q<{ n: number }>(
-          'select count(*)::int as n from notifications where user_id = $1::uuid and read_at is null',
-          [u.id]
-        ).catch(() => [{ n: 0 }])
-      )[0].n
+    ? (await q<{ n: number }>('select count(*)::int as n from notifications where user_id = $1::uuid and read_at is null', [u.id]).catch(() => [{ n: 0 }]))[0].n
     : 0;
 
-  const digestTime =
-    typeof dt[0]?.value === 'string'
-      ? (dt[0].value as string)
-      : '21:00';
+  const digestTime = typeof dt[0]?.value === 'string' ? (dt[0].value as string) : '21:00';
 
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="alternate" type="application/rss+xml" title="RawSignal English" href="/feed.xml" />
-        <link rel="alternate" type="application/rss+xml" title="RawSignal Telugu" href="/te/feed.xml" />
         {/* Theme initialization */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: themeScript,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
 
       <body>
         <a href="#main" className="skip-link">Skip to content</a>
+
         {/* Breaking news banner */}
         <BreakingBar initial={breaking} />
 
-        {/* Header */}
-        <header className="sticky top-0 z-10 border-b border-[var(--line)] bg-[var(--card)]">
-          <div className="mx-auto flex max-w-[1320px] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
-
+        {/* Header: one line on every screen size */}
+        <ScrollHeader>
+          <div className="flex h-full items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:px-6">
             <DrawerButton side="left" label="Open menu">
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </DrawerButton>
 
             {/* Brand */}
-            <Link
-              href="/"
-              className="flex items-center gap-2 text-[26px] font-extrabold leading-none tracking-tight"
-            >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                className="text-brand"
-              >
-                <rect
-                  x="3"
-                  y="14"
-                  width="4"
-                  height="7"
-                  rx="1"
-                  fill="currentColor"
-                />
-                <rect
-                  x="10"
-                  y="9"
-                  width="4"
-                  height="12"
-                  rx="1"
-                  fill="currentColor"
-                />
-                <rect
-                  x="17"
-                  y="3"
-                  width="4"
-                  height="18"
-                  rx="1"
-                  fill="currentColor"
-                />
-              </svg>
-
-              <Wordmark />
+            <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${config.brand} home`}>
+              <LogoMark size={34} />
+              <Wordmark className="text-[22px] leading-none sm:text-[27px]" />
             </Link>
 
             {/* Desktop search */}
-            <form
-              action="/search"
-              role="search"
-              className="mx-2 hidden max-w-sm flex-1 sm:block"
-            >
-              <input
-                name="q"
-                type="search"
-                placeholder="Search stories"
-                aria-label="Search stories"
-                className="w-full rounded-md border border-[var(--line)] px-3.5 py-1.5 text-sm"
-              />
+            <form action="/search" role="search" className="relative mx-auto hidden w-full max-w-xl flex-1 sm:block">
+              <svg className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--mu)]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></svg>
+              <input name="q" type="search" placeholder="Search stories" aria-label="Search stories" className="w-full rounded-full border border-transparent bg-[var(--soft)] py-2 pl-10 pr-4 text-[15px] focus:border-[var(--line)] focus:bg-[var(--card)]" />
             </form>
 
-            {/* Header actions */}
-            <div className="ml-auto flex items-center gap-1">
-
-              {/* Mobile search */}
-              <Link
-                href="/search"
-                aria-label="Search"
-                className="grid h-10 w-10 place-items-center rounded-md hover:bg-[var(--soft)] sm:hidden"
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="M21 21l-4.3-4.3" />
-                </svg>
-              </Link>
-
-              <Lang />
-
-              <ThemeToggle />
-
-              <DrawerButton
-                side="right"
-                label="Open today panel"
-              >
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3 12h4l2-6 4 12 2-6h6" />
-                </svg>
+            {/* Header actions (search lives in the bottom bar on phones) */}
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:ml-0 sm:gap-1">
+              <DrawerButton side="right" label="Open today panel" className="max-sm:!hidden">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6" /></svg>
               </DrawerButton>
-
+              <LangSwitch />
+              <ThemeToggle />
             </div>
           </div>
-        </header>
+        </ScrollHeader>
 
         {/* Category navigation */}
         <CategoryBar cats={cats} />
 
-        {/* Main layout */}
-        <div className="mx-auto flex max-w-[1320px] items-start justify-center gap-5 px-3 sm:px-4">
-
-          {/* Left sidebar */}
+        {/* Main layout: solid side rails, centre column */}
+        <div className="shell">
           <SidePanel side="left">
-            <LeftPanel
-              unread={unread}
-              roles={u?.roles ?? []}
-            />
-
+            <LeftPanel unread={unread} roles={u?.roles ?? []} />
             <DigestCountdown time={digestTime} />
           </SidePanel>
 
-          {/* Main content */}
-          <main id="main" tabIndex={-1} className="w-full max-w-[680px] space-y-4 py-5 outline-none">
-            {children}
+          <main id="main" tabIndex={-1} className="main-col outline-none">
+            <div className="page space-y-4">{children}</div>
           </main>
 
-          {/* Right sidebar */}
           <SidePanel side="right">
-            <RightPanel
-              userId={u?.id ?? null}
-              cats={cats}
-            />
+            <RightPanel userId={u?.id ?? null} cats={cats} />
           </SidePanel>
-
         </div>
 
         {/* Footer */}
-        <div className="mx-auto max-w-[1320px] px-3 pb-28 lg:pb-10">
-          <Footer />
+        <div className="pb-[4.5rem] lg:pb-0">
+          <Footer cats={cats} social={social} isAdmin={!!u?.roles.includes('admin')} />
         </div>
 
         {/* Mobile navigation */}
         <BottomNav />
+        <BackToTop />
+        <RouteProgress />
 
         {/* Other components */}
         <Consent />
@@ -311,7 +165,6 @@ export default async function RootLayout({
 
         {/* PWA service worker registration */}
         <PwaRegister />
-
       </body>
     </html>
   );

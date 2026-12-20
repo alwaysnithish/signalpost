@@ -7,6 +7,7 @@ import { q } from '@/lib/db';
 import { config, type Lang } from '@/lib/config';
 import { originOf } from '@/lib/site';
 import FeedCard from './FeedCard';
+import TopStories from './TopStories';
 
 const FM: [string, string][] = [
   ['', 'All'],
@@ -80,12 +81,15 @@ export default async function Home({
 
   const hidden = new Set(hiddenRows.map((r) => r.article_id));
 
-  const visible = (items ?? []).filter(
-    (i) => !i.article_id || !hidden.has(i.article_id),
-  );
+  const visible = (items ?? []).filter((i) => !i.article_id || !hidden.has(i.article_id));
+  // A front-page block (lead story + three more) when there are enough stories and no post-type filter is on.
+  const hasCover = (a: FeedItem) => !!(a.cover_url || a.cover_id);
+  const hero = !f && visible.length >= 5 ? visible.find(hasCover) ?? null : null;
+  const side = hero ? visible.filter((a) => a !== hero).slice(0, 3) : [];
+  const shown = new Set<FeedItem>(hero ? [hero, ...side] : []);
+  const rest = visible.filter((a) => !shown.has(a));
 
   const base = lang === 'te' ? '/te' : '/';
-
   const T =
     lang === 'te'
       ? {
@@ -94,8 +98,7 @@ export default async function Home({
           tr: 'ట్రెండింగ్',
           dg: 'నేటి డైజెస్ట్',
           dgn: 'కథనాలు',
-          sign: 'మీకోసం ఫీడ్ కోసం సైన్ ఇన్ చేయండి.',
-          err: 'వార్తలను లోడ్ చేయడం సాధ్యం కాలేదు.',
+          err: 'వార్తలను లోడ్ చేయడం సాధ్యం కాలేదు. కొంతసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
           empty: 'ఇంకా ప్రచురించిన వార్తలు లేవు.',
         }
       : {
@@ -104,13 +107,11 @@ export default async function Home({
           tr: 'Trending',
           dg: "Today's digest",
           dgn: 'stories',
-          sign: 'Sign in for a For you feed based on your interests. You can read everything without signing in.',
           err: 'Stories could not be loaded. Try again in a moment.',
           empty: 'No stories here yet.',
         };
 
   const o = originOf(headers());
-
   const site = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -122,112 +123,54 @@ export default async function Home({
       'query-input': 'required name=search_term_string',
     },
   };
+  // "For you" only makes sense when signed in.
+  const tabs: ['foryou' | 'latest' | 'trending', string][] = [...(u ? ([['foryou', T.fy]] as ['foryou', string][]) : []), ['latest', T.lt], ['trending', T.tr]];
+  const link = (extra: string) => `${base}?${extra}`;
 
   return (
-    <div lang={lang} className="space-y-4">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(site).replace(/</g, '\\u003c'),
-        }}
-      />
+    <div lang={lang} className="feed-wide space-y-4">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(site).replace(/</g, '\\u003c') }} />
+      <h1 className="sr-only">{lang === 'te' ? 'తాజా వార్తలు' : 'Latest news'}</h1>
 
-      <h1 className="sr-only">
-        {lang === 'te' ? 'తాజా వార్తలు' : 'Latest news'}
-      </h1>
-
-      {/* Feed navigation */}
-      <nav className="tabs" aria-label="Feed">
-        <Link
-          href={`${base}?tab=foryou`}
-          aria-current={active === 'foryou' ? 'page' : undefined}
-        >
-          {T.fy}
-        </Link>
-
-        <Link
-          href={`${base}?tab=trending`}
-          aria-current={active === 'trending' ? 'page' : undefined}
-        >
-          {T.tr}
-        </Link>
-
-        <Link
-          href={`${base}?tab=latest`}
-          aria-current={active === 'latest' ? 'page' : undefined}
-        >
-          {T.lt}
-        </Link>
-      </nav>
-
-      {/* Live updates */}
       <LiveNow initial={liveNow} />
 
-      {/* Daily digest */}
-      {digest[0] && (
-        <Link
-          href={`/daily-digest?d=${digest[0].d}${lang === 'te' ? '&l=te' : ''}`}
-          className="fc flex items-center justify-between gap-3 !p-3.5"
-        >
-          <span>
-            <span className="tp block">{T.dg}</span>
-            <span className="headline text-[1.05rem] font-bold">
-              {digest[0].n} {T.dgn}
-            </span>
-          </span>
-
-          <span aria-hidden="true" className="text-[var(--mu)]">
-            ›
-          </span>
-        </Link>
-      )}
-
-      {!u && (
-        <p className="text-sm text-[var(--mu)]">
-          {T.sign}
-        </p>
-      )}
+      {/* Feed tabs: equal width, like a timeline */}
+      <nav className="tabs" aria-label="Feed">
+        {tabs.map(([k, label]) => (
+          <Link key={k} href={link(`tab=${k}`)} aria-current={active === k ? 'true' : undefined}><span>{label}</span></Link>
+        ))}
+      </nav>
 
       {/* Post type filters */}
-      <nav
-        aria-label="Post types"
-        className="flex gap-2 overflow-x-auto pb-1"
-      >
+      <nav aria-label="Post types" className="chips">
         {FM.map(([k, label]) => (
           <Link
             key={k}
-            href={k ? `${base}?f=${k}` : base}
+            href={k ? link(`tab=${active}&f=${k}`) : link(`tab=${active}`)}
             aria-current={(f ?? '') === k ? 'true' : undefined}
-            className={`whitespace-nowrap rounded-md border px-3 py-1 text-sm font-medium ${
-              (f ?? '') === k
-                ? 'border-[var(--bl)] bg-[var(--bl)] text-[var(--bg)]'
-                : 'border-[var(--line)] bg-[var(--card)] text-[var(--t2)] hover:border-[var(--mu)]'
-            }`}
+            className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${(f ?? '') === k ? 'border-[var(--tx)] bg-[var(--tx)] text-[var(--bg)]' : 'border-[var(--line)] bg-[var(--card)] text-[var(--t2)] hover:border-[var(--mu)]'}`}
           >
             {label}
           </Link>
         ))}
       </nav>
 
-      {/* Feed states */}
-      {items === null && (
-        <p role="alert" className="glass rounded-md p-4">
-          {T.err}
-        </p>
+      {hero && <TopStories hero={hero} side={side} lang={lang} />}
+
+      {digest[0] && (
+        <Link href={`/daily-digest?d=${digest[0].d}${lang === 'te' ? '&l=te' : ''}`} className="fc flex items-center justify-between gap-3 !p-3.5">
+          <span>
+            <span className="tp block">{T.dg}</span>
+            <span className="headline text-[1.05rem] font-bold">{digest[0].n} {T.dgn}</span>
+          </span>
+          <span aria-hidden="true" className="text-[var(--mu)]">›</span>
+        </Link>
       )}
 
-      {items !== null && visible.length === 0 && (
-        <p className="glass rounded-md p-4">
-          {T.empty}
-        </p>
-      )}
+      {items === null && <p role="alert" className="glass rounded-xl p-4">{T.err}</p>}
+      {items !== null && visible.length === 0 && <p className="glass rounded-xl p-4">{T.empty}</p>}
 
-      {/* Stories */}
-      <ul className="space-y-3">
-        {visible.map((a) => (
-          <FeedCard key={a.lang + a.slug} a={a} />
-        ))}
-      </ul>
+      <ul className="feed">{rest.map((a) => <FeedCard key={a.lang + a.slug} a={a} />)}</ul>
     </div>
   );
 }

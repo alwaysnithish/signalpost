@@ -8,7 +8,7 @@ const mb = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${M
 
 // Video tools that run in the browser: preview, trim, compress (re-encode at a lower size) and choose the thumbnail.
 // Re-encoding plays the clip through once, so it takes about as long as the clip itself.
-export default function VideoTools({ file, onDone, onCancel }: { file: File; onDone: (video: File, poster: File | null) => void; onCancel: () => void }) {
+export default function VideoTools({ file, onDone, onCancel }: { file: File; onDone: (video: File, poster: File | null, seconds: number) => void; onCancel: () => void }) {
   const [url, setUrl] = useState(''), [dur, setDur] = useState(0), [a, setA] = useState(0), [b, setB] = useState(0);
   const [pre, setPre] = useState(0), [thumbT, setThumbT] = useState(0), [thumb, setThumb] = useState<{ blob: Blob; src: string } | null>(null);
   const [prog, setProg] = useState<number | null>(null), [err, setErr] = useState('');
@@ -60,7 +60,7 @@ export default function VideoTools({ file, onDone, onCancel }: { file: File; onD
     try {
       const out = needs && canEncode ? await encode() : file;
       const poster = thumb ? new File([thumb.blob], 'thumbnail.jpg', { type: 'image/jpeg' }) : null;
-      onDone(out, poster);
+      onDone(out, poster, Math.max(1, Math.round(needs && canEncode ? b - a : dur)));
     } catch (e) { setProg(null); if ((e as Error).message !== 'cancelled') setErr('The video could not be processed in this browser. You can upload the original.'); }
   }
   const lab = 'text-sm font-semibold', box = 'rounded border border-[var(--line)] px-2 py-1';

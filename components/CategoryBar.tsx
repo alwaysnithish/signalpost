@@ -11,7 +11,7 @@ export default function CategoryBar({ cats }: { cats: Cat[] }) {
   if (!cats.length) return null;
   return (
     <nav aria-label="Sections" className="border-b border-[var(--line)] bg-[var(--card)]">
-      <ul className="mx-auto flex max-w-[1320px] gap-1 overflow-x-auto px-3 text-sm font-medium" style={{ scrollbarWidth: 'none' }}>
+      <ul className="flex w-full gap-1 overflow-x-auto px-2 sm:px-3 lg:px-5 text-sm font-medium" style={{ scrollbarWidth: 'none' }}>
         {cats.map((c) => {
           const on = p === `/categories/${c.slug}`;
           return (

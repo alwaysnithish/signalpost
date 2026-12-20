@@ -5,7 +5,7 @@
 //   Step 3  POST /api/upload/complete  -> the server checks the stored file and saves its public URL in the database
 // Anything direct upload does not cover (SVG, documents, or storage not set up yet) falls back to the older server upload.
 export type UploadResult = { ok: true; id: string; url: string; poster_id?: string | null; bytes?: number } | { ok: false; error: string };
-export type UploadOpts = { alt?: string; filename?: string; posterId?: string; onProgress?: (percent: number) => void };
+export type UploadOpts = { alt?: string; filename?: string; posterId?: string; duration?: number; onProgress?: (percent: number) => void };
 
 const MAX_WIDTH = 1200, QUALITY = 0.8;
 const DIRECT = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']);
@@ -19,6 +19,14 @@ function typeOf(f: File) {
   return ({ mp4: 'video/mp4', webm: 'video/webm', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' } as Record<string, string>)[ext ?? ''] ?? '';
 }
 
+/** Length of a video in whole seconds, or null when the file does not say (recorded WebM often does not). */
+function videoSeconds(f: File): Promise<number | null> {
+  return new Promise((res) => {
+    const v = document.createElement('video'), u = URL.createObjectURL(f); v.preload = 'metadata';
+    const done = (d: number | null) => { URL.revokeObjectURL(u); res(d); };
+    v.onloadedmetadata = () => done(isFinite(v.duration) && v.duration > 0 ? Math.round(v.duration) : null); v.onerror = () => done(null); v.src = u;
+  });
+}
 const blob = (c: HTMLCanvasElement, type: string, q: number) => new Promise<Blob | null>((res) => c.toBlob(res, type, q));
 /** Resize to at most 1200 px wide and re-encode as WebP (JPEG on the few browsers that cannot encode WebP). Keeps the original if that would be bigger. */
 export async function compressImage(file: File, wm?: Cfg['watermark']): Promise<File> {
@@ -55,7 +63,7 @@ function send(method: 'PUT' | 'POST', url: string, body: XMLHttpRequestBodyInit,
 
 async function legacy(file: File, o: UploadOpts): Promise<UploadResult> {
   const fd = new FormData(); fd.append('file', file);
-  if (o.alt) fd.append('alt', o.alt); if (o.filename) fd.append('filename', o.filename); if (o.posterId) fd.append('poster_id', o.posterId);
+  if (o.alt) fd.append('alt', o.alt); if (o.filename) fd.append('filename', o.filename); if (o.posterId) fd.append('poster_id', o.posterId); if (o.duration) fd.append('duration', String(o.duration));
   try {
     const r = await send('POST', '/api/media', fd, {}, o.onProgress); const j = JSON.parse(r.text || '{}');
     return r.status < 300 ? { ok: true, id: j.id, url: j.url, poster_id: j.poster_id, bytes: j.bytes } : { ok: false, error: j.error ?? 'Upload failed.' };
@@ -68,6 +76,7 @@ export async function uploadMedia(file: File, o: UploadOpts = {}): Promise<Uploa
   let body = file;
   if (type.startsWith('image/') && type !== 'image/gif') { try { body = await compressImage(file, c.watermark); } catch { body = file; } }
   const bodyType = typeOf(body);
+  const secs = bodyType.startsWith('video/') ? o.duration ?? (await videoSeconds(body)) : null;
   o.onProgress?.(0);
   const pre = await fetch('/api/upload/presign', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ filename: body.name, contentType: bodyType, size: body.size }) });
   const p = await pre.json().catch(() => ({}));
@@ -78,7 +87,7 @@ export async function uploadMedia(file: File, o: UploadOpts = {}): Promise<Uploa
     if (put.status < 200 || put.status >= 300) return { ok: false, error: put.status === 403 ? 'The storage service refused the upload (the link may have expired). Try again.' : `Upload failed (${put.status}).` };
   } catch { return { ok: false, error: 'The upload was blocked. Check your connection, or that the storage bucket allows uploads from this site.' }; }
   o.onProgress?.(100);
-  const done = await fetch('/api/upload/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: p.key, alt: o.alt, filename: o.filename ?? file.name, poster_id: o.posterId }) });
+  const done = await fetch('/api/upload/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: p.key, alt: o.alt, filename: o.filename ?? file.name, poster_id: o.posterId, duration: secs }) });
   const j = await done.json().catch(() => ({}));
   return done.ok ? { ok: true, id: j.id, url: j.publicUrl ?? j.url, poster_id: j.poster_id, bytes: j.bytes } : { ok: false, error: j.error ?? 'The file could not be saved.' };
 }

@@ -504,3 +504,77 @@ button[disabled] {
 .read-progress { position: fixed; top: 0; left: 0; right: 0; z-index: 60; height: 3px; background: var(--bl); transform-origin: 0 50%; pointer-events: none; }
 .skip-link { position: fixed; left: .75rem; top: -4rem; z-index: 100; padding: .6rem 1rem; border-radius: 8px; background: var(--bl); color: var(--bg); font-weight: 600; transition: top .15s ease; }
 .skip-link:focus { top: .75rem; }
+
+/* ===== Shell: a full-width app frame with solid side rails, a one-line header, and a footer. ===== */
+:root { --hdr: 56px; --hdr-top: 56px; --ac: #e5533d; }
+[data-theme="dark"] { --ac: #ff6b55; }
+html, body { overflow-x: clip; }
+.pulse { background: var(--ac); }
+.app-header { position: sticky; top: 0; z-index: 30; height: var(--hdr); background: color-mix(in srgb, var(--cd) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--ln); transition: transform .26s ease; }
+@media (max-width: 1023px) { .app-header[data-hidden='true'] { transform: translateY(-100%); } }
+.shell { display: flex; align-items: flex-start; width: 100%; max-width: 1920px; margin-inline: auto; }
+.main-col { min-width: 0; flex: 1 1 0%; padding: 1.1rem .75rem 2rem; }
+.page { margin-inline: auto; width: 100%; max-width: 780px; }
+@media (min-width: 640px) { .main-col { padding: 1.4rem 1.25rem 2.5rem; } }
+@media (min-width: 1024px) { .main-col { padding: 1.5rem 2rem 3rem; } }
+/* Side rails read as solid columns, so the inner boxes lose their own borders there. */
+@media (min-width: 1024px) { aside[aria-label='Menu'] .panel { border: 0; background: transparent; padding: 0; margin-bottom: .75rem; border-radius: 0; } }
+@media (min-width: 1280px) { aside[aria-label='Today'] .panel { border: 0; background: transparent; padding: 0; margin-bottom: 1rem; border-radius: 0; } aside[aria-label='Today'] .panel + .panel { border-top: 1px solid var(--ln); padding-top: 1rem; } }
+/* On very wide screens the feed uses two columns instead of leaving empty margins. */
+@media (min-width: 1700px) { .page:has(.feed-wide) { max-width: 1180px; } .feed-wide .feed { display: block; column-count: 2; column-gap: 1rem; } .feed-wide .feed > li { break-inside: avoid; margin-bottom: 1rem; } }
+.page:has(.video-grid) { max-width: 1180px; }
+
+/* ===== Tabs like a timeline: equal-width, label centred, a short bar under the active one. ===== */
+.tabs { position: sticky; top: var(--hdr-top, var(--hdr)); z-index: 5; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-inline: -.75rem; padding: 0; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--ln); transition: top .26s ease; gap: 0; }
+@media (min-width: 640px) { .tabs { margin-inline: 0; border-radius: 14px 14px 0 0; } }
+.tabs a { display: grid; place-items: center; height: 3.25rem; padding: 0; margin: 0; border: 0; font-size: 15.5px; font-weight: 600; color: var(--mu); transition: background-color .15s ease, color .15s ease; }
+.tabs a:hover { background: var(--sf); color: var(--tx); }
+.tabs a > span { position: relative; display: inline-flex; align-items: center; height: 100%; padding-inline: .25rem; }
+.tabs a[aria-current='true'] { color: var(--tx); font-weight: 700; }
+.tabs a[aria-current='true'] > span::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 4px 4px 0 0; background: var(--ac); }
+
+/* ===== Feed: on phones the stories run edge to edge like a timeline, with thin dividers. ===== */
+.feed { display: flex; flex-direction: column; gap: .75rem; list-style: none; padding: 0; margin: 0; }
+@media (max-width: 639px) {
+  .feed { gap: 0; margin-inline: -.75rem; }
+  .feed .fc { border-radius: 0; border-width: 0 0 1px 0; padding: 1rem .9rem; }
+  .feed .fc:hover { background: var(--cd); }
+  .feed .fc.sh { border-left: 3px solid var(--bl); }
+}
+.chips { display: flex; gap: .5rem; overflow-x: auto; padding: .15rem .1rem .35rem; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 92%, transparent); mask-image: linear-gradient(to right, #000 92%, transparent); }
+.chips::-webkit-scrollbar { display: none; }
+
+/* ===== Top stories ===== */
+.hero-card { position: relative; display: block; overflow: hidden; border-radius: 18px; background: linear-gradient(135deg, #0b1e2d, #1a3c7a); color: #fff; aspect-ratio: 16 / 10; }
+@media (min-width: 640px) { .hero-card { aspect-ratio: 16 / 9; } }
+@media (min-width: 1024px) { .hero-card { aspect-ratio: 2 / 1; } }
+.hero-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+.hero-card:hover img { transform: scale(1.03); }
+.hero-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(6,14,22,.92) 0%, rgba(6,14,22,.55) 38%, rgba(6,14,22,0) 70%); }
+.hero-body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 1.1rem 1.1rem 1.15rem; }
+@media (min-width: 640px) { .hero-body { padding: 1.6rem 1.75rem 1.7rem; } }
+.hero-body h2 { font-size: clamp(1.4rem, 1rem + 1.6vw, 2.15rem); line-height: 1.16; font-weight: 700; color: #fff; text-shadow: 0 1px 12px rgba(0,0,0,.35); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.hero-tag { display: inline-block; margin-bottom: .55rem; padding: .18rem .6rem; border-radius: 999px; background: var(--ac); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.hero-play { position: absolute; top: .9rem; right: .9rem; z-index: 1; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 9999px; background: rgba(0,0,0,.6); color: #fff; backdrop-filter: blur(2px); }
+.mini { display: flex; gap: .8rem; align-items: flex-start; width: 100%; padding: .8rem; border-radius: 14px; background: var(--cd); border: 1px solid var(--ln); transition: border-color .15s ease; }
+.mini:hover { border-color: color-mix(in srgb, var(--bl) 35%, var(--ln)); }
+.mini .thumb { flex: none; width: 5.6rem; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: var(--sf); }
+.mini .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.mini h3 { margin-bottom: .1rem; font-family: var(--font-display); font-size: 1.02rem; line-height: 1.28; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@media (min-width: 640px) { .mini .thumb { width: 7.5rem; } .mini h3 { font-size: 1.12rem; } }
+
+/* ===== Video ===== */
+.dur { position: absolute; right: .6rem; bottom: .6rem; z-index: 1; padding: .12rem .45rem; border-radius: 6px; background: rgba(0,0,0,.78); color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.video-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); list-style: none; padding: 0; }
+.vcard { display: block; }
+.vcard .fc-media { margin-top: 0; }
+.vcard h2 { margin-top: .6rem; font-size: 1.1rem; line-height: 1.28; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ===== Footer ===== */
+.site-footer { margin-top: 1rem; background: var(--cd); border-top: 1px solid var(--ln); }
+.social-btn { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 9999px; border: 1px solid var(--ln); color: var(--tx); transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .15s ease; }
+.social-btn:hover { background: var(--bl); color: var(--bg); border-color: var(--bl); transform: translateY(-1px); }
+
+/* Slow-navigation line (only visible if a page takes more than a moment). */
+.route-progress { position: fixed; left: 0; right: 0; top: 0; z-index: 70; height: 3px; background: linear-gradient(90deg, transparent, var(--ac), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: rp 1s linear infinite; pointer-events: none; }
+@keyframes rp { from { background-position: -50% 0; } to { background-position: 150% 0; } }

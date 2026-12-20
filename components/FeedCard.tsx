@@ -2,6 +2,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { articlePath, config } from '@/lib/config';
 import TimeAgo from './TimeAgo';
+import LogoMark from './LogoMark';
+import { fmtDur } from './TopStories';
 import { shortCode } from '@/lib/shortcode';
 import type { FeedItem } from '@/lib/articles';
 import ActionRow from './ActionRow';
@@ -32,9 +34,7 @@ export default function FeedCard({ a }: { a: FeedItem }) {
   // Header line, like a post on a timeline: who, what section, how long ago.
   const head: ReactNode = (
     <div className="flex items-center gap-2.5">
-      <span className="fc-av" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24"><rect x="3" y="14" width="4" height="7" rx="1" fill="currentColor" /><rect x="10" y="9" width="4" height="12" rx="1" fill="currentColor" /><rect x="17" y="3" width="4" height="18" rx="1" fill="currentColor" /></svg>
-      </span>
+      <LogoMark size={32} className="shrink-0" />
       <div className="fc-meta min-w-0 flex-1">
         <span className="fc-brand shrink-0">{config.brand}</span>
         {a.category && <><span aria-hidden="true" className="shrink-0">·</span><span className="min-w-0 truncate">{a.category}</span></>}
@@ -76,9 +76,10 @@ export default function FeedCard({ a }: { a: FeedItem }) {
             <div className="fc-media">
               {/* Real uploaded photo only. No placeholder when a story has no cover. */}
               <img src={cover} alt="" loading="lazy" decoding="async" />
-              {a.format === 'video' && (
+              {(a.format === 'video' || a.video_secs) && (
                 <span className="fc-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
               )}
+              {a.video_secs ? <span className="dur">{fmtDur(a.video_secs)}</span> : null}
             </div>
           )}
         </Link>

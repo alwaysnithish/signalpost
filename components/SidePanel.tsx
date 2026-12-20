@@ -5,12 +5,12 @@ import { usePathname } from 'next/navigation';
 const EVT = 'sp:drawer';
 type Side = 'left' | 'right';
 
-export function DrawerButton({ side, label, children }: { side: Side; label: string; children: ReactNode }) {
+export function DrawerButton({ side, label, children, className = '' }: { side: Side; label: string; children: ReactNode; className?: string }) {
   // Left menu hides at lg and up, right panel hides at xl and up (that is when they become static columns).
   const hide = side === 'left' ? 'lg:hidden' : 'xl:hidden';
   return (
     <button type="button" aria-label={label} onClick={() => window.dispatchEvent(new CustomEvent(EVT, { detail: side }))}
-      className={`grid h-10 w-10 place-items-center rounded-md hover:bg-[var(--soft)] ${hide}`}>{children}</button>
+      className={`grid h-10 w-10 place-items-center rounded-md hover:bg-[var(--soft)] ${hide} ${className}`}>{children}</button>
   );
 }
 
@@ -27,13 +27,13 @@ export function SidePanel({ side, children }: { side: Side; children: ReactNode 
   }, [side]);
   useEffect(() => { document.body.style.overflow = open ? 'hidden' : ''; return () => { document.body.style.overflow = ''; }; }, [open]);
   const col = side === 'left'
-    ? 'left-0 border-r lg:visible lg:sticky lg:inset-y-auto lg:top-[72px] lg:z-auto lg:h-auto lg:w-[230px] lg:shrink-0 lg:translate-x-0 lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:pt-3'
-    : 'right-0 border-l xl:visible xl:sticky xl:inset-y-auto xl:top-[72px] xl:z-auto xl:h-auto xl:max-h-[calc(100vh-90px)] xl:w-[300px] xl:shrink-0 xl:translate-x-0 xl:overflow-y-auto xl:border-0 xl:bg-transparent xl:p-0 xl:pt-3';
+    ? 'left-0 border-r lg:visible lg:sticky lg:inset-y-auto lg:top-[var(--hdr)] lg:z-auto lg:h-[calc(100dvh-var(--hdr))] lg:w-[272px] lg:shrink-0 lg:translate-x-0 lg:overflow-y-auto lg:bg-[var(--card)] lg:p-3'
+    : 'right-0 border-l xl:visible xl:sticky xl:inset-y-auto xl:top-[var(--hdr)] xl:z-auto xl:h-[calc(100dvh-var(--hdr))] xl:w-[348px] xl:shrink-0 xl:translate-x-0 xl:overflow-y-auto xl:bg-[var(--card)] xl:p-3';
   const shut = side === 'left' ? '-translate-x-full' : 'translate-x-full';
   return (
     <>
       {open && <button type="button" aria-label="Close" onClick={() => setOpen(false)} className={`fixed inset-0 z-30 bg-black/40 ${side === 'left' ? 'lg:hidden' : 'xl:hidden'}`} />}
-      <aside aria-label={side === 'left' ? 'Menu' : 'Today'} className={`fixed inset-y-0 z-40 w-[86vw] max-w-[340px] overflow-y-auto border-[var(--line)] bg-[var(--bg)] p-3 transition-transform duration-200 ${open ? 'translate-x-0' : `${shut} invisible`} ${col}`} style={{ scrollbarWidth: 'none' }}>
+      <aside aria-label={side === 'left' ? 'Menu' : 'Today'} className={`fixed inset-y-0 z-40 w-[86vw] max-w-[340px] overflow-y-auto border-[var(--line)] bg-[var(--card)] p-3 transition-transform duration-200 ${open ? 'translate-x-0' : `${shut} invisible`} ${col}`} style={{ scrollbarWidth: 'none' }}>
         {children}
       </aside>
     </>

@@ -11,7 +11,7 @@ export const runtime = 'nodejs';
 export async function POST(req: NextRequest) {
   const u = await getUser();
   if (!u) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-  const b = await req.json().catch(() => null) as { key?: unknown; alt?: unknown; filename?: unknown; poster_id?: unknown } | null;
+  const b = await req.json().catch(() => null) as { key?: unknown; alt?: unknown; filename?: unknown; poster_id?: unknown; duration?: unknown } | null;
   const key = typeof b?.key === 'string' ? b.key : '';
   const intent = (await q<{ content_type: string; size_bytes: string | null; filename: string | null; completed_at: string | null }>(
     'select content_type, size_bytes, filename, completed_at from upload_intents where key = $1 and user_id = $2::uuid and expires_at > now()', [key, u.id]))[0];
@@ -37,9 +37,10 @@ export async function POST(req: NextRequest) {
   let poster: string | null = null;
   const pid = typeof b?.poster_id === 'string' ? b.poster_id : '';
   if (type.kind === 'video' && /^[0-9a-f-]{36}$/.test(pid) && (await q("select 1 from media_assets where id = $1::uuid and mime like 'image/%'", [pid])).length) poster = pid;
+  const secs = Number(b?.duration), duration = type.kind === 'video' && Number.isInteger(secs) && secs > 0 && secs <= 86400 ? secs : null;
   const row = await q<{ id: string }>(
-    `insert into media_assets(uploaded_by, storage_key, mime, bytes, alt, filename, poster_id, public_url, storage)
-     values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, 's3') returning id`, [u.id, key, intent.content_type, head.size, alt || null, filename, poster, publicUrl]);
+    `insert into media_assets(uploaded_by, storage_key, mime, bytes, alt, filename, poster_id, public_url, storage, duration_s)
+     values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8, 's3', $9) returning id`, [u.id, key, intent.content_type, head.size, alt || null, filename, poster, publicUrl, duration]);
   await q('update upload_intents set completed_at = now() where key = $1', [key]);
   return NextResponse.json({ id: row[0].id, url: publicUrl, publicUrl, bytes: head.size, poster_id: poster }, { status: 201 });
 }

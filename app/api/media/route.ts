@@ -34,9 +34,10 @@ export async function POST(req: NextRequest) {
   const filename = cleanName(String(fd?.get('filename') || f.name));
   const base = randomBytes(16).toString('hex');
   const key = `${base}.${d.ext}`;
+  const secs = Number(fd?.get('duration')), duration = d.kind === 'video' && Number.isInteger(secs) && secs > 0 && secs <= 86400 ? secs : null;
   const insert = (poster: string | null) => q<{ id: string }>(
-    'insert into media_assets(uploaded_by, storage_key, mime, bytes, alt, filename, poster_id) values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid) returning id',
-    [u.id, key, d.mime, buf.length, alt || null, filename, poster]);
+    'insert into media_assets(uploaded_by, storage_key, mime, bytes, alt, filename, poster_id, duration_s) values ($1::uuid, $2, $3, $4, $5, $6, $7::uuid, $8) returning id',
+    [u.id, key, d.mime, buf.length, alt || null, filename, poster, duration]);
 
   if (d.kind === 'doc') {
     await putObject(key, buf);
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   // Images: store the original (SVG sanitized) and make optimized WebP/AVIF copies. GIF and SVG are served as-is at full size and as WebP thumbnails.
   const wm = await q<{ key: string; value: unknown }>("select key, value from settings where key in ('watermark_enabled','watermark_text')").catch(() => []);
   const enabled = wm.find((x) => x.key === 'watermark_enabled')?.value !== false && d.mime !== 'image/svg+xml';
-  const text = String(wm.find((x) => x.key === 'watermark_text')?.value ?? 'RawSignal');
+  const text = String(wm.find((x) => x.key === 'watermark_text')?.value ?? 'Raw Signal');
   let variants;
   try { variants = await makeVariants(buf, enabled ? text : null); }
   catch { return NextResponse.json({ error: 'This file could not be processed as an image.' }, { status: 422 }); }

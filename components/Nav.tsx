@@ -8,6 +8,7 @@ const ITEMS = {
   home: { href: '/', label: 'Home', icon: icon(<path d="M3 11l9-8 9 8v10H4z" />) },
   search: { href: '/search', label: 'Search', icon: icon(<><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></>) },
   topics: { href: '/topics', label: 'Topics', icon: icon(<path d="M4 6h16M4 12h16M4 18h10" />) },
+  videos: { href: '/videos', label: 'Videos', icon: icon(<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10 9.4v5.2l4.4-2.6z" fill="currentColor" stroke="none" /></>) },
   live: { href: '/live', label: 'Live', icon: icon(<><circle cx="12" cy="12" r="2" /><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10" /></>) },
   digest: { href: '/daily-digest', label: 'Daily Digest', icon: icon(<path d="M4 4h13v16H6a2 2 0 0 1-2-2zM17 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h5" />) },
   communities: { href: '/communities', label: 'Communities', icon: icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-4-5.5" /></>) },
@@ -22,7 +23,7 @@ const ITEMS = {
 };
 type K = keyof typeof ITEMS;
 const here = (p: string, h: string) => (h === '/' ? p === '/' || p === '/te' : p.startsWith(h));
-const MOBILE: K[] = ['home', 'search', 'saved', 'notifications', 'profile'];
+const MOBILE: K[] = ['home', 'videos', 'search', 'saved', 'notifications'];
 
 export function LeftPanel({ unread = 0, roles = [] }: { unread?: number; roles?: string[] }) {
   const p = usePathname();
@@ -30,7 +31,7 @@ export function LeftPanel({ unread = 0, roles = [] }: { unread?: number; roles?:
   const isAdmin = roles.includes('admin');
   const create: K[] = [...(staff ? (['studio'] as K[]) : []), ...(isAdmin ? (['analytics'] as K[]) : [])];
   const groups: [string, K[]][] = [
-    ['Explore', ['home', 'search', 'topics', 'live', 'digest']],
+    ['Explore', ['home', 'search', 'topics', 'videos', 'live', 'digest']],
     ['You', ['notifications', 'saved', 'communities', 'polls', 'profile']],
     ...(create.length ? [['Create', create] as [string, K[]]] : []),
   ];
@@ -42,7 +43,7 @@ export function LeftPanel({ unread = 0, roles = [] }: { unread?: number; roles?:
           {keys.map((k) => (
             <Link key={k} href={ITEMS[k].href} aria-current={here(p, ITEMS[k].href) ? 'page' : undefined} className="rl">
               <span className="ic">{ITEMS[k].icon}</span>{ITEMS[k].label}
-              {k === 'notifications' && unread > 0 && <b className="ml-auto rounded-md bg-[var(--bl)] px-2 text-xs text-[var(--bg)]" aria-label={`${unread} unread`}>{unread}</b>}
+              {k === 'notifications' && unread > 0 && <b className="ml-auto rounded-full bg-[var(--ac)] px-2 text-xs font-bold text-white" aria-label={`${unread} unread`}>{unread}</b>}
             </Link>
           ))}
         </div>
@@ -63,7 +64,7 @@ export function BottomNav() {
             <Link href={ITEMS[k].href} aria-current={here(p, ITEMS[k].href) ? 'page' : undefined}
               className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${here(p, ITEMS[k].href) ? 'text-brand' : 'text-[var(--muted)]'}`}>
               {ITEMS[k].icon}{ITEMS[k].label}
-              {k === 'notifications' && unread > 0 && <b className="absolute right-3 top-1 rounded-md bg-[var(--bl)] px-1.5 text-[10px] text-[var(--bg)]">{unread}</b>}
+              {k === 'notifications' && unread > 0 && <b className="absolute right-3 top-1 rounded-full bg-[var(--ac)] px-1.5 text-[10px] font-bold text-white">{unread}</b>}
             </Link>
           </li>
         ))}

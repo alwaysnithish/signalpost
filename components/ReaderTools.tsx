@@ -22,7 +22,7 @@ export function chunkText(text: string, max = 220): string[] {
 // Reading progress, text size, and read-aloud for a story. Everything runs in the reader's browser; nothing is sent anywhere.
 export default function ReaderTools({ lang, title }: { lang: 'en' | 'te'; title: string }) {
   const t = T[lang];
-  const [state, setState] = useState<State>('idle'), [rate, setRate] = useState(1), [scale, setScale] = useState(1), [supported, setSupported] = useState(true), [note, setNote] = useState(''), [pct, setPct] = useState(0);
+  const [state, setState] = useState<State>('idle'), [rate, setRate] = useState(1), [scale, setScale] = useState(1), [supported, setSupported] = useState(true), [note, setNote] = useState('');
   const queue = useRef<string[]>([]), at = useRef(0), live = useRef(false), rateRef = useRef(1);
   rateRef.current = rate;
 
@@ -35,13 +35,7 @@ export default function ReaderTools({ lang, title }: { lang: 'en' | 'te'; title:
   useEffect(() => {
     setSupported('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window);
     try { const v = Number(localStorage.getItem('sp_fs')); if (v >= 0.9 && v <= 1.4) applyScale(v); } catch {}
-    const el = document.querySelector('.article'); let raf = 0;
-    const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
-      if (!el) return; const r = el.getBoundingClientRect();
-      setPct(Math.min(100, Math.max(0, ((window.innerHeight * 0.35 - r.top) / Math.max(1, r.height)) * 100)));
-    }); };
-    onScroll(); window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll);
-    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(raf); live.current = false; if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
+    return () => { live.current = false; if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
   }, [applyScale]);
 
   const stop = useCallback(() => { live.current = false; window.speechSynthesis?.cancel(); setState('idle'); }, []);
@@ -73,7 +67,6 @@ export default function ReaderTools({ lang, title }: { lang: 'en' | 'te'; title:
   const btn = 'inline-flex items-center gap-1.5 rounded-md border border-[var(--ln)] px-3 py-1.5 text-sm font-semibold hover:bg-[var(--sf)] disabled:opacity-40';
   return (
     <>
-      <div className="read-progress" style={{ transform: `scaleX(${pct / 100})` }} aria-hidden="true" data-testid="read-progress" />
       <div role="toolbar" aria-label="Reading tools" className="mt-4 flex flex-wrap items-center gap-2 border-y border-[var(--ln)] py-2.5">
         {supported ? (
           <>

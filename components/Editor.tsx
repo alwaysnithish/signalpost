@@ -33,7 +33,7 @@ const fmtBytes = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` 
 function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (html: string) => void; onCancel: () => void }) {
   const [file, setFile] = useState<File | null>(null), [poster, setPoster] = useState<File | null>(null);
   const [alt, setAlt] = useState(''), [cap, setCap] = useState(''), [align, setAlign] = useState(''), [url, setUrl] = useState(''), [name, setName] = useState('');
-  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [tool, setTool] = useState<'image' | 'video' | null>(null), [pct, setPct] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [tool, setTool] = useState<'image' | 'video' | null>(null), [pct, setPct] = useState<number | null>(null), [secs, setSecs] = useState<number | undefined>();
   const raster = !!file && /^image\/(jpeg|png|webp)$/.test(file.type);
   function pick(f: File | null) {
     setFile(f); setPoster(null); setErr('');
@@ -53,7 +53,7 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
     if (kind === 'video') {
       let pid: string | undefined, purl = '';
       if (poster) { const p = await uploadMedia(poster, { alt: 'Video thumbnail' }); if (p.ok) { pid = p.id; purl = p.url; } }
-      const r = await uploadMedia(file, { posterId: pid, onProgress: setPct });
+      const r = await uploadMedia(file, { posterId: pid, duration: secs, onProgress: setPct });
       setBusy(false); setPct(null);
       if (!r.ok) { setErr(r.error); return; }
       onDone(figure(align, `<video controls playsinline preload="metadata" src="${r.url}"${purl ? ` poster="${purl.startsWith('/media/') ? `${purl}?w=800` : purl}"` : ''}></video>`, cap)); return;
@@ -93,7 +93,7 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
         {busy && pct !== null && <div role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded bg-[var(--sf)]"><div className="h-full bg-brand transition-[width]" style={{ width: `${pct}%` }} /></div>}
       </div>
       {tool === 'image' && file && <ImageEditor file={file} onCancel={() => setTool(null)} onDone={(f) => { setFile(f); setTool(null); }} />}
-      {tool === 'video' && file && <VideoTools file={file} onCancel={() => setTool(null)} onDone={(v, p) => { setFile(v); setPoster(p); setTool(null); }} />}
+      {tool === 'video' && file && <VideoTools file={file} onCancel={() => setTool(null)} onDone={(v, p, d) => { setFile(v); setPoster(p); setSecs(d); setTool(null); }} />}
     </>
   );
 }
