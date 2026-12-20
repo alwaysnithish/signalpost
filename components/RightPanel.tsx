@@ -44,7 +44,7 @@ export default async function RightPanel({ userId, cats }: { userId: string | nu
           : <p className="px-2 pb-1 text-sm text-[var(--mu)]">{userId ? 'You have not joined any yet. ' : 'Sign in to join. '}<Link href="/communities" className="text-[var(--bl)] underline">Browse communities</Link></p>}
       </section>
       <section className="panel" aria-labelledby="tp"><h2 id="tp" className="gh">Topics</h2>
-        {cats.map((c) => <Link key={c.slug} href={`/categories/${c.slug}`} className="rl text-sm"><span className="font-semibold">{c.name_en}</span><span lang="te" className="ml-auto text-[var(--mu)]">{c.name_te}</span></Link>)}
+        {cats.map((c) => <Link key={c.slug} href={`/categories/${c.slug}`} className="rl text-sm"><span className="font-semibold">{c.name_en}</span></Link>)}
       </section>
     </>
   );

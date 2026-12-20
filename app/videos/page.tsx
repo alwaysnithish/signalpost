@@ -7,19 +7,12 @@ import { fmtDur } from '@/components/TopStories';
 export const metadata = { title: 'Videos', description: 'Video reports and clips.' };
 export const dynamic = 'force-dynamic';
 
-export default async function Page({ searchParams }: { searchParams: { l?: string } }) {
-  const lang = searchParams.l === 'te' ? 'te' : 'en';
-  const items = await videos(lang).catch(() => null);
-  const t = lang === 'te' ? { h: 'వీడియోలు', empty: 'ఇంకా వీడియోలు లేవు.', err: 'వీడియోలు లోడ్ కాలేదు.' } : { h: 'Videos', empty: 'No videos yet. New video reports will appear here.', err: 'Videos could not be loaded. Try again in a moment.' };
+export default async function Page() {
+  const items = await videos('all').catch(() => null);
+  const t = { h: 'Videos', empty: 'No videos yet. New video reports will appear here.', err: 'Videos could not be loaded. Try again in a moment.' };
   return (
-    <div lang={lang} className="space-y-4">
-      <div className="flex items-end justify-between gap-3">
-        <h1 className="text-[2rem]">{t.h}</h1>
-        <nav aria-label="Language" className="flex gap-1 text-sm font-medium">
-          <Link href="/videos" className={`rounded-md px-2.5 py-1 ${lang === 'en' ? 'bg-[var(--soft)] font-semibold' : 'text-[var(--t2)] hover:bg-[var(--soft)]'}`}>EN</Link>
-          <Link href="/videos?l=te" lang="te" className={`rounded-md px-2.5 py-1 ${lang === 'te' ? 'bg-[var(--soft)] font-semibold' : 'text-[var(--t2)] hover:bg-[var(--soft)]'}`}>తెలుగు</Link>
-        </nav>
-      </div>
+    <div className="space-y-4">
+      <h1 className="page-title">{t.h}</h1>
       {items === null && <p role="alert" className="glass rounded-xl p-4">{t.err}</p>}
       {items && items.length === 0 && <p className="glass rounded-xl p-4">{t.empty}</p>}
       <ul className="video-grid">

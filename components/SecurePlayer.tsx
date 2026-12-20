@@ -6,7 +6,7 @@ let active: HTMLVideoElement | null = null; // only one video plays at a time
 
 // Video player with its own controls, built like the big platforms: no download button, no right-click "save video",
 // no picture-in-picture or casting handoff. Portrait clips keep their shape, double-tap skips 10 seconds, and there are keyboard shortcuts.
-export default function SecurePlayer({ src, poster, label = 'Video' }: { src: string; poster?: string; label?: string }) {
+export default function SecurePlayer({ src, poster, label = 'Video', autoPlay = false }: { src: string; poster?: string; label?: string; autoPlay?: boolean }) {
   const box = useRef<HTMLDivElement>(null), v = useRef<HTMLVideoElement>(null), seekBar = useRef<HTMLDivElement>(null), hide = useRef<ReturnType<typeof setTimeout>>(), flash = useRef<ReturnType<typeof setTimeout>>();
   const [playing, setPlaying] = useState(false), [cur, setCur] = useState(0), [dur, setDur] = useState(0), [buf, setBuf] = useState(0), [ratio, setRatio] = useState(16 / 9);
   const [muted, setMuted] = useState(false), [vol, setVol] = useState(1), [wait, setWait] = useState(false), [ui, setUi] = useState(true), [rate, setRate] = useState(1), [menu, setMenu] = useState(false), [err, setErr] = useState(false);
@@ -22,6 +22,9 @@ export default function SecurePlayer({ src, poster, label = 'Video' }: { src: st
   const jump = (d: number) => { seek((v.current?.currentTime ?? 0) + d); setSkip(d < 0 ? 'back' : 'fwd'); clearTimeout(flash.current); flash.current = setTimeout(() => setSkip(null), 600); poke(); };
   const full = () => { const b = box.current; if (!b) return; if (document.fullscreenElement) document.exitFullscreen(); else (b.requestFullscreen?.() ?? (v.current as any)?.webkitEnterFullscreen?.()); };
   useEffect(() => () => { clearTimeout(hide.current); clearTimeout(flash.current); }, []);
+  // Started from a poster in the feed: begin playing straight away.
+  useEffect(() => { if (autoPlay) toggle(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // One tap toggles play; a second tap on the left or right third skips 10 seconds (like a phone video app).
   const lastTap = useRef(0);
@@ -66,7 +69,7 @@ export default function SecurePlayer({ src, poster, label = 'Video' }: { src: st
         <div ref={seekBar} className="relative mx-1 mb-1.5 h-5 cursor-pointer" onMouseMove={onBarMove} onMouseLeave={() => setHover(null)}>
           <div className="absolute left-0 right-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/25 transition-all group-hover:h-1.5">
             <div className="h-full rounded-full bg-white/35" style={{ width: `${dur ? (buf / dur) * 100 : 0}%` }} />
-            <div className="absolute left-0 top-0 h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--ac, #e5533d)' }} />
+            <div className="absolute left-0 top-0 h-full rounded-full" style={{ width: `${pct}%`, background: 'var(--ac, #2563eb)' }} />
             <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover:opacity-100" style={{ left: `${pct}%` }} />
           </div>
           {hover && <span className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded bg-black/85 px-1.5 py-0.5 text-xs tabular-nums" style={{ left: `${hover.x}%` }}>{fmt(hover.t)}</span>}

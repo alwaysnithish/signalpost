@@ -1,18 +1,19 @@
 import { q } from './db';
 import { cachedFeed } from './feedCache';
 import { sanitize } from './sanitize';
-import { articlePath, config, type Lang } from './config';
+import { articlePath, config, type Lang, type FeedLang } from './config';
 
 // RSS 2.0 feeds, so readers, aggregators and other apps can follow the site. Cached for a short time and cleared when a post changes.
 type Row = { slug: string; lang: Lang; title: string; summary: string | null; body_html: string; published_at: string; updated_at: string; category: string | null; cover: string | null; cover_id: string | null };
 
-const feedRows = cachedFeed('rss', async (lang: Lang, category: string | null): Promise<Row[]> =>
+const feedRows = cachedFeed('rss', async (lang: FeedLang, category: string | null): Promise<Row[]> =>
   q<Row>(
     `select t.slug, t.lang, t.title, t.summary, t.body_html, a.published_at, a.updated_at,
-            (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category,
+            (select c.name_en from categories c where c.id = a.category_id) as category,
             (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover, a.cover_media_id as cover_id
      from articles a join article_translations t on t.article_id = a.id
-     where t.lang = $1 and t.status = 'published' and a.status in ('published','corrected')
+     where (case when $1::text = 'all' then t.lang = (select t2.lang from article_translations t2 where t2.article_id = a.id and t2.status = 'published' order by (t2.lang = 'en') desc limit 1) else t.lang = $1::text end)
+       and t.status = 'published' and a.status in ('published','corrected')
        and ($2::text is null or a.category_id = (select id from categories where slug = $2))
      order by a.published_at desc limit 30`, [lang, category]));
 
@@ -23,7 +24,7 @@ const rfc822 = (d: string) => new Date(d).toUTCString();
 /** Make addresses inside story HTML absolute, because a feed reader opens them away from this site. */
 const absolutize = (html: string, origin: string) => html.replace(/(src|href)="\/(?!\/)/g, `$1="${origin}/`);
 
-export async function buildFeed(opts: { origin: string; lang: Lang; category?: string | null; selfPath: string }) {
+export async function buildFeed(opts: { origin: string; lang: FeedLang; category?: string | null; selfPath: string }) {
   const { origin, lang, selfPath } = opts;
   const rows = await feedRows(lang, opts.category ?? null);
   const catName = opts.category ? rows[0]?.category ?? opts.category : null;

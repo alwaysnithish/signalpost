@@ -1,89 +1,57 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { articlePath, config } from '@/lib/config';
 import TimeAgo from './TimeAgo';
 import LogoMark from './LogoMark';
-import { fmtDur } from './TopStories';
 import { shortCode } from '@/lib/shortcode';
 import type { FeedItem } from '@/lib/articles';
 import ActionRow from './ActionRow';
+import PostMedia from './PostMedia';
+import PostBody from './PostBody';
 
-const LABEL: Record<string, string> = { article: 'Article', short: 'Short post', image: 'Photo story', video: 'Video', digest: 'Daily digest', live: 'Live', cricket: 'Cricket', locality: 'Local', poll: 'Poll' };
+const LABEL: Record<string, string> = { article: 'Article', short: 'Post', image: 'Photo', video: 'Video', digest: 'Daily digest', live: 'Live', cricket: 'Cricket', locality: 'Local', poll: 'Poll' };
 const VARIANT: Record<string, string> = {
-  live: 'border-[var(--er)]',
+  live: 'border-[var(--bl)]',
   cricket: 'bg-[linear-gradient(135deg,var(--sf),transparent)]',
   locality: 'border-dashed border-[var(--bl)]',
   digest: 'border-l-4 border-l-[var(--bl)]',
 };
-const short = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
 
-function SignalBars({ n }: { n: number }) {
-  const level = n > 10000 ? 4 : n > 1000 ? 3 : n > 100 ? 2 : 1;
-  return (
-    <span className="sig" aria-hidden="true">
-      {[1, 2, 3, 4].map((i) => <i key={i} className={i <= level ? 'on' : ''} style={{ height: 4 + i * 4 }} />)}
-    </span>
-  );
-}
-
+// One post on the timeline: who posted it, when (date, time and how long ago), the text, the picture or video, then the actions.
 export default function FeedCard({ a }: { a: FeedItem }) {
   const href = articlePath(a.lang, a.slug);
   const views = a.views ?? 0;
-  const cover = a.cover_url ?? (a.cover_id ? `/media/${a.cover_id}?w=800` : null);
+  const cover = a.cover_url ?? (a.cover_id ? `/media/${a.cover_id}?w=1200` : null);
   const live = a.format === 'live' || a.format === 'cricket';
-  // Header line, like a post on a timeline: who, what section, how long ago.
-  const head: ReactNode = (
-    <div className="flex items-center gap-2.5">
-      <LogoMark size={32} className="shrink-0" />
-      <div className="fc-meta min-w-0 flex-1">
-        <span className="fc-brand shrink-0">{config.brand}</span>
-        {a.category && <><span aria-hidden="true" className="shrink-0">·</span><span className="min-w-0 truncate">{a.category}</span></>}
-        <span aria-hidden="true" className="shrink-0">·</span>
-        <TimeAgo iso={a.published_at} lang={a.lang} className="shrink-0 whitespace-nowrap" />
-      </div>
-      {live && <span className="chip inline-flex items-center gap-1.5 !text-[var(--er)]"><span className="pulse" aria-hidden="true" />Live</span>}
-      {!live && a.format !== 'article' && LABEL[a.format] && <span className="chip">{LABEL[a.format]}</span>}
-    </div>
-  );
-  const actions = a.article_id ? (
-    <ActionRow articleId={a.article_id} href={href} code={a.public_id ? shortCode('A', a.public_id) : undefined} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} />
-  ) : null;
-
-  if (a.format === 'short') {
-    return (
-      <li className="reveal relative">
-        <article className="fc sh">
-          {head}
-          <Link href={href} lang={a.lang} className="block">
-            <p className="big mt-3 text-[1.45rem] leading-snug">{a.title}</p>
-            {a.summary && <p className="fc-sum">{a.summary}</p>}
-          </Link>
-          {actions}
-        </article>
-      </li>
-    );
-  }
+  const isShort = a.format === 'short';
 
   return (
     <li className="reveal relative">
-      <article className={`fc ${VARIANT[a.format] ?? ''}`}>
-        {head}
-        {/* Text first, then the picture below it. */}
-        <Link href={href} lang={a.lang} className="block">
-          <h2 className="headline">{a.title}</h2>
-          {a.summary && <p className="fc-sum">{a.summary}</p>}
-          {cover && (
-            <div className="fc-media">
-              {/* Real uploaded photo only. No placeholder when a story has no cover. */}
-              <img src={cover} alt="" loading="lazy" decoding="async" />
-              {(a.format === 'video' || a.video_secs) && (
-                <span className="fc-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
-              )}
-              {a.video_secs ? <span className="dur">{fmtDur(a.video_secs)}</span> : null}
+      <article className={`fc post ${isShort ? 'sh' : ''} ${VARIANT[a.format] ?? ''}`}>
+        <header className="post-head">
+          <LogoMark size={44} className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <div className="post-who">
+              <b>{config.brand}</b>
+              {a.category && <><span aria-hidden="true">·</span><span className="truncate">{a.category}</span></>}
             </div>
-          )}
+            <TimeAgo iso={a.published_at} full className="post-when" />
+          </div>
+          {live
+            ? <span className="chip inline-flex items-center gap-1.5 !text-[var(--bl)]"><span className="pulse" aria-hidden="true" />Live</span>
+            : LABEL[a.format] && a.format !== 'article' && a.format !== 'short' ? <span className="chip">{LABEL[a.format]}</span> : null}
+        </header>
+
+        <Link href={href} lang={a.lang} className="post-text">
+          {isShort ? <p className="post-short">{a.title}</p> : <h2 className="post-title">{a.title}</h2>}
+          {a.summary && <p className="post-sum">{a.summary}</p>}
         </Link>
-        {actions}
+
+        {a.article_id && !isShort && (a.format === 'article' || a.format === 'digest') && <PostBody articleId={a.article_id} lang={a.lang} />}
+        {cover && <PostMedia cover={cover} videoId={a.video_id} secs={a.video_secs} title={a.title} />}
+
+        {a.article_id && (
+          <ActionRow articleId={a.article_id} href={href} code={a.public_id ? shortCode('A', a.public_id) : undefined} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} />
+        )}
       </article>
     </li>
   );

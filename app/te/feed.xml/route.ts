@@ -1,5 +1,4 @@
-import { headers } from 'next/headers';
-import { buildFeed } from '@/lib/feeds';
-import { originOf } from '@/lib/site';
+import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
-export const GET = async () => buildFeed({ origin: originOf(headers()), lang: 'te', selfPath: '/te/feed.xml' });
+// Old Telugu feed address: the single mixed feed replaces it.
+export const GET = () => redirect('/feed.xml');

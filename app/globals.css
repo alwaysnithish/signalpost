@@ -4,35 +4,37 @@
 @tailwind utilities;
 
 :root {
-  --bg:#f5f4f0;
-  --tx:#15171c;
-  --t2:#3b414c;
-  --mu:#667085;
-  --ln:#e1dfd8;
-  --sf:#eeece5;
+  /* RawSignal palette: cool paper, deep navy ink (from the logo), one signal-red accent. */
+  --bg:#f0f5fc;
+  --tx:#0b1b33;
+  --t2:#2f435f;
+  --mu:#62758f;
+  --ln:#dae3ef;
+  --sf:#e6eef9;
   --cd:#ffffff;
   --gl:#ffffff;
-  --bl:#1a3c7a;
+  --bl:#2563eb;
   --b1:transparent;
   --b2:transparent;
   --ok:#0b7a4b;
   --wr:#b45309;
-  --er:#b42318;
+  --er:#c4301c;
   --font-ui:"Inter Variable",Inter,"Noto Sans Telugu Variable","Noto Sans Telugu",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-display:"Newsreader Variable",Newsreader,"Noto Serif Telugu Variable","Noto Serif Telugu",Georgia,"Times New Roman",serif;
+  /* Titles use the same clean sans as the interface: this is a social feed, not a newspaper. */
+  --font-display:var(--font-ui);
   color-scheme:light;
 }
 
 [data-theme="dark"] {
-  --bg:#0e0f12;
-  --tx:#ececee;
-  --t2:#c5c8d0;
-  --mu:#8d93a0;
-  --ln:rgba(255,255,255,.11);
-  --sf:rgba(255,255,255,.06);
-  --cd:#16181d;
-  --gl:#16181d;
-  --bl:#8fb0f0;
+  --bg:#070f1c;
+  --tx:#e8eff9;
+  --t2:#b6c5d9;
+  --mu:#8497b0;
+  --ln:rgba(150,185,235,.16);
+  --sf:rgba(150,185,235,.09);
+  --cd:#0d1a2e;
+  --gl:#0d1a2e;
+  --bl:#6aa5ff;
   --ok:#4ade80;
   --wr:#fbbf24;
   --er:#f87171;
@@ -182,11 +184,11 @@ input,select,textarea {
   .fc-brand { font-weight:700; color:var(--tx); }
 
   .fc h2.headline {
-    margin-top:.75rem;
-    font-size:clamp(1.3rem, 1.12rem + .7vw, 1.65rem);
-    line-height:1.22;
+    margin-top:.7rem;
+    font-size:clamp(1.3rem, 1.1rem + .75vw, 1.8rem);
+    line-height:1.24;
     font-weight:700;
-    letter-spacing:-.012em;
+    letter-spacing:-.015em;
     text-wrap:balance;
   }
 
@@ -363,7 +365,7 @@ input,select,textarea {
   line-height:1.75;
   font-variation-settings:"opsz" 16;
   hanging-punctuation:first;
-  max-width:40rem;
+  max-width:none;
   color:var(--tx);
   font-weight:400;
 }
@@ -426,13 +428,9 @@ input,select,textarea {
 }
 
 .article figure { margin:1.6rem 0; }
-.article figure.wide { margin-left:-2rem; margin-right:-2rem; }
+.article figure.wide { margin-left:0; margin-right:0; }
 
-.article figure.full {
-  margin-left:calc(50% - 50vw);
-  margin-right:calc(50% - 50vw);
-  max-width:100vw;
-}
+.article figure.full { margin-left:0; margin-right:0; max-width:100%; }
 
 .article figure img,
 .article figure video {
@@ -506,8 +504,8 @@ button[disabled] {
 .skip-link:focus { top: .75rem; }
 
 /* ===== Shell: a full-width app frame with solid side rails, a one-line header, and a footer. ===== */
-:root { --hdr: 56px; --hdr-top: 56px; --ac: #e5533d; }
-[data-theme="dark"] { --ac: #ff6b55; }
+:root { --hdr: 56px; --hdr-top: 56px; --ac: #2563eb; }
+[data-theme="dark"] { --ac: #6aa5ff; }
 html, body { overflow-x: clip; }
 .pulse { background: var(--ac); }
 .app-header { position: sticky; top: 0; z-index: 30; height: var(--hdr); background: color-mix(in srgb, var(--cd) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--ln); transition: transform .26s ease; }
@@ -515,14 +513,13 @@ html, body { overflow-x: clip; }
 .shell { display: flex; align-items: flex-start; width: 100%; max-width: 1920px; margin-inline: auto; }
 .main-col { min-width: 0; flex: 1 1 0%; padding: 1.1rem .75rem 2rem; }
 .page { margin-inline: auto; width: 100%; max-width: 780px; }
+/* Feeds, articles, search and videos fill the whole space between the two side rails. */
+.page:has(.feed-wide), .page:has(.article-wide), .page:has(.video-grid), .page:has(.wide-page) { max-width: none; }
 @media (min-width: 640px) { .main-col { padding: 1.4rem 1.25rem 2.5rem; } }
 @media (min-width: 1024px) { .main-col { padding: 1.5rem 2rem 3rem; } }
 /* Side rails read as solid columns, so the inner boxes lose their own borders there. */
 @media (min-width: 1024px) { aside[aria-label='Menu'] .panel { border: 0; background: transparent; padding: 0; margin-bottom: .75rem; border-radius: 0; } }
 @media (min-width: 1280px) { aside[aria-label='Today'] .panel { border: 0; background: transparent; padding: 0; margin-bottom: 1rem; border-radius: 0; } aside[aria-label='Today'] .panel + .panel { border-top: 1px solid var(--ln); padding-top: 1rem; } }
-/* On very wide screens the feed uses two columns instead of leaving empty margins. */
-@media (min-width: 1700px) { .page:has(.feed-wide) { max-width: 1180px; } .feed-wide .feed { display: block; column-count: 2; column-gap: 1rem; } .feed-wide .feed > li { break-inside: avoid; margin-bottom: 1rem; } }
-.page:has(.video-grid) { max-width: 1180px; }
 
 /* ===== Tabs like a timeline: equal-width, label centred, a short bar under the active one. ===== */
 .tabs { position: sticky; top: var(--hdr-top, var(--hdr)); z-index: 5; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-inline: -.75rem; padding: 0; background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--ln); transition: top .26s ease; gap: 0; }
@@ -578,3 +575,147 @@ html, body { overflow-x: clip; }
 /* Slow-navigation line (only visible if a page takes more than a moment). */
 .route-progress { position: fixed; left: 0; right: 0; top: 0; z-index: 70; height: 3px; background: linear-gradient(90deg, transparent, var(--ac), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: rp 1s linear infinite; pointer-events: none; }
 @keyframes rp { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+
+
+/* =====================================================================
+   RawSignal layout layer
+   ===================================================================== */
+
+/* Headline scale: one consistent set of sizes, tighter and heavier than body copy. */
+:root { --fs-title: clamp(1.9rem, 1.35rem + 2.1vw, 3.1rem); --fs-dek: clamp(1.1rem, 1rem + .45vw, 1.35rem); }
+.page-title { font-family: var(--font-display); font-size: clamp(1.7rem, 1.3rem + 1.5vw, 2.4rem); line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+.section-title { font-family: var(--font-display); font-size: clamp(1.3rem, 1.1rem + .8vw, 1.75rem); line-height: 1.2; font-weight: 800; letter-spacing: -.015em; padding-inline: .25rem; }
+.section-title::before { content: ''; display: inline-block; width: 6px; height: .9em; margin-right: .6rem; border-radius: 2px; background: var(--ac); vertical-align: -.08em; }
+
+/* Category bar */
+.catbar { background: var(--cd); border-bottom: 1px solid var(--ln); }
+.catbar-list { display: flex; width: 100%; gap: .15rem; overflow-x: auto; padding: 0 .5rem; font-size: 14.5px; font-weight: 600; list-style: none; margin: 0; }
+@media (min-width: 1024px) { .catbar-list { padding-inline: 1.25rem; } }
+.catbar-link { display: block; white-space: nowrap; padding: .7rem .85rem .6rem; border-bottom: 3px solid transparent; color: var(--t2); }
+.catbar-link:hover { color: var(--tx); }
+.catbar-link[aria-current='page'] { color: var(--tx); border-bottom-color: var(--ac); }
+
+/* Side rails stay at a fixed width; only the centre flexes. A hairline separates rail from content. */
+.shell { align-items: flex-start; }
+.main-col { flex: 1 1 0%; min-width: 0; }
+
+/* ----- Feed cards ----- */
+.fc { border-radius: 16px; }
+.fc-meta { font-size: .8125rem; }
+.fc-sum { font-size: 1.02rem; line-height: 1.6; -webkit-line-clamp: 3; }
+.fc-link { display: block; }
+
+/* Stacked like a timeline post: text first, then the picture across the full card width. */
+.fc-link.has-media .fc-media { margin-top: .9rem; aspect-ratio: 16 / 9; }
+@media (min-width: 1500px) { .fc { padding: 1.4rem 1.5rem; } }
+.fc-link .fc-text h2.headline { margin-top: .7rem; }
+.fc-link .fc-text > .fc-sum:last-child { margin-bottom: 0; }
+
+/* Short posts: bigger type, no photo column. */
+.fc.sh .big { font-size: clamp(1.35rem, 1.15rem + .7vw, 1.75rem); line-height: 1.4; font-weight: 600; letter-spacing: -.01em; }
+
+/* ----- Top stories: the lead story runs the full width, the others follow below it ----- */
+.top-grid { display: grid; gap: .75rem; }
+.top-side { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+@media (min-width: 1024px) { .top-side { grid-template-columns: repeat(3, minmax(0, 1fr)); } .top-side .mini { height: 100%; } }
+.hero-body h2 { font-size: clamp(1.5rem, 1.05rem + 1.7vw, 2.4rem); line-height: 1.15; letter-spacing: -.02em; }
+
+/* ----- Article page: the card fills the centre column, text stays comfortable to read ----- */
+.art-card { background: var(--cd); border: 1px solid var(--ln); border-radius: 18px; padding: 1.25rem; }
+@media (min-width: 640px) { .art-card { padding: 1.75rem 2rem; } }
+@media (min-width: 1100px) { .art-card { padding: 2.25rem 3rem 2.5rem; } }
+.art-title { margin-top: .9rem; font-size: var(--fs-title); line-height: 1.14; font-weight: 800; letter-spacing: -.025em; text-wrap: balance; }
+.art-dek { margin-top: .9rem; font-size: var(--fs-dek); line-height: 1.55; color: var(--t2); max-width: 62rem; }
+.art-card .article { max-width: none; }
+/* Text paragraphs keep a readable line length; pictures, video, tables and quotes use the full width. */
+.art-card .article > p, .art-card .article > ul, .art-card .article > ol, .art-card .article > h2, .art-card .article > h3, .art-card .article > blockquote { max-width: 66rem; }
+.art-card .article figure, .art-card .article > table { max-width: 100%; }
+.art-card .article figure img, .art-card .article figure video { width: 100%; }
+@media (min-width: 1100px) { .art-card .article { font-size: calc(1.28rem * var(--article-scale, 1)); } }
+
+/* Related stories under an article use the same card layout as the home feed. */
+.article-wide .feed { gap: .9rem; }
+
+/* Wide-screen feed: cards never stretch past a comfortable size on ultra-wide monitors. */
+@media (min-width: 1900px) { .feed-wide, .article-wide, .wide-page { max-width: 1400px; margin-inline: auto; } }
+
+/* Tabs and filter chips */
+.tabs { border-radius: 14px 14px 0 0; }
+.tabs a[aria-current='true'] > span::after { background: var(--ac); }
+.chips a { font-weight: 600; }
+
+/* Skeleton for the feed while it loads */
+.fc.skeleton-card { min-height: 8rem; }
+
+/* Buttons and links use the new blue */
+.btn { background: var(--bl); }
+[data-theme="dark"] .btn { color: #08111a; }
+.rl[aria-current='page'] { box-shadow: inset 3px 0 0 var(--ac); }
+.rl[aria-current='page'] .ic { color: var(--ac); }
+
+/* =====================================================================
+   RawSignal social timeline (final layer)
+   ===================================================================== */
+
+/* Smaller, calmer titles. Interface and titles share one sans family. */
+.page-title { font-size: clamp(1.3rem, 1.15rem + .6vw, 1.65rem); font-weight: 750; letter-spacing: -.015em; }
+.section-title { font-size: 1.1rem; font-weight: 750; letter-spacing: -.01em; }
+.art-title { font-size: clamp(1.45rem, 1.25rem + .8vw, 1.95rem); line-height: 1.25; font-weight: 750; letter-spacing: -.018em; }
+.art-dek { font-size: 1.05rem; line-height: 1.6; }
+.art-card .article, .article { font-family: var(--font-ui); font-size: calc(1.0625rem * var(--article-scale, 1)); line-height: 1.72; }
+@media (min-width: 1100px) { .art-card .article { font-size: calc(1.125rem * var(--article-scale, 1)); } }
+.article h2 { font-size: 1.3rem; line-height: 1.3; font-weight: 750; }
+.article h3 { font-size: 1.12rem; font-weight: 700; }
+
+/* Menu under the search bar and the post-type chips sit in the middle. */
+.catbar-list { justify-content: safe center; }
+.chips { justify-content: safe center; }
+
+/* ----- Post card: avatar, name, exact date and time, text, media, actions ----- */
+.fc.post { padding: 1rem 1.1rem .6rem; }
+@media (min-width: 1280px) { .fc.post { padding: 1.1rem 1.4rem .7rem; } }
+.post-head { display: flex; align-items: center; gap: .75rem; }
+.post-who { display: flex; align-items: center; gap: .4rem; min-width: 0; font-size: .95rem; line-height: 1.25; }
+.post-who b { font-weight: 750; }
+.post-who span { color: var(--mu); }
+.post-when { display: block; margin-top: .1rem; font-size: .8125rem; line-height: 1.3; color: var(--mu); }
+.post-text { display: block; margin-top: .7rem; }
+.post-title { font-size: clamp(1.05rem, 1rem + .25vw, 1.2rem); line-height: 1.45; font-weight: 650; letter-spacing: -.005em; text-wrap: pretty; }
+.post-short { font-size: clamp(1.05rem, 1rem + .3vw, 1.25rem); line-height: 1.55; font-weight: 500; white-space: pre-wrap; }
+.post-sum { margin-top: .4rem; font-size: 1rem; line-height: 1.6; color: var(--t2); }
+.post-text:hover .post-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+:lang(te) .post-title, .post-title:lang(te), .post-text:lang(te) p { line-height: 1.6; }
+
+/* Reading a whole post without leaving the feed */
+.post-more-row { margin-top: .5rem; display: flex; align-items: center; gap: .75rem; }
+.post-more { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .2rem; font-size: .9rem; font-weight: 650; color: var(--bl); }
+.post-more:hover { text-decoration: underline; }
+.post-more:disabled { opacity: .6; }
+.post-full { margin-top: .7rem; padding-top: .8rem; border-top: 1px solid var(--ln); }
+
+/* Picture or video: full width of the post, never cropped */
+.post-media { display: block; position: relative; width: 100%; margin-top: .8rem; border-radius: 14px; overflow: hidden; background: var(--sf); border: 1px solid var(--ln); }
+.post-img img, .post-poster img { display: block; width: 100%; height: auto; max-height: 75vh; object-fit: contain; background: var(--sf); }
+.post-img { cursor: zoom-in; }
+.post-poster { cursor: pointer; background: #000; }
+.post-poster img { aspect-ratio: 16 / 9; object-fit: cover; }
+.post-poster .fc-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 4.2rem; height: 4.2rem; display: grid; place-items: center; border-radius: 999px; background: rgba(10,20,40,.62); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.28); backdrop-filter: blur(4px); transition: transform .15s; }
+.post-poster:hover .fc-play { transform: scale(1.06); }
+.post-poster .dur { position: absolute; right: .6rem; bottom: .6rem; padding: .1rem .45rem; border-radius: 6px; background: rgba(0,0,0,.75); color: #fff; font-size: .75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.post-media > div { margin: 0; max-width: 100%; }
+
+.lightbox { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem; background: rgba(4,10,22,.92); cursor: zoom-out; }
+.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; cursor: default; }
+.lightbox-x { position: absolute; top: max(.75rem, env(safe-area-inset-top)); right: .75rem; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; }
+
+/* Action row: evenly spread like a timeline */
+.fc.post [aria-label="Actions"] { margin-top: .35rem; max-width: 34rem; }
+.fc.post .reveal { opacity: 1; }
+
+/* Tonight's digest */
+.digest-panel { margin-top: .5rem; }
+.digest-panel:hover b, .digest-card:hover b { color: var(--bl); }
+.live-dot, .pulse { background: var(--bl); }
+.hero-tag, .rl[aria-current='page'] { --ac: var(--bl); }
+/* On phones the line shows the exact date and time only, so it never wraps; the "x minutes ago" part returns from 480px up. */
+@media (max-width: 479px) { .post-when span { display: none; } .post-when { white-space: nowrap; } }

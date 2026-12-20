@@ -27,8 +27,8 @@ export function SidePanel({ side, children }: { side: Side; children: ReactNode 
   }, [side]);
   useEffect(() => { document.body.style.overflow = open ? 'hidden' : ''; return () => { document.body.style.overflow = ''; }; }, [open]);
   const col = side === 'left'
-    ? 'left-0 border-r lg:visible lg:sticky lg:inset-y-auto lg:top-[var(--hdr)] lg:z-auto lg:h-[calc(100dvh-var(--hdr))] lg:w-[272px] lg:shrink-0 lg:translate-x-0 lg:overflow-y-auto lg:bg-[var(--card)] lg:p-3'
-    : 'right-0 border-l xl:visible xl:sticky xl:inset-y-auto xl:top-[var(--hdr)] xl:z-auto xl:h-[calc(100dvh-var(--hdr))] xl:w-[348px] xl:shrink-0 xl:translate-x-0 xl:overflow-y-auto xl:bg-[var(--card)] xl:p-3';
+    ? 'left-0 border-r lg:visible lg:sticky lg:inset-y-auto lg:top-[var(--hdr)] lg:z-auto lg:h-[calc(100dvh-var(--hdr))] lg:w-[240px] lg:shrink-0 lg:translate-x-0 lg:overflow-y-auto lg:bg-[var(--card)] lg:p-3'
+    : 'right-0 border-l xl:visible xl:sticky xl:inset-y-auto xl:top-[var(--hdr)] xl:z-auto xl:h-[calc(100dvh-var(--hdr))] xl:w-[300px] xl:shrink-0 xl:translate-x-0 xl:overflow-y-auto xl:bg-[var(--card)] xl:p-3';
   const shut = side === 'left' ? '-translate-x-full' : 'translate-x-full';
   return (
     <>

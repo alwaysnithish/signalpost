@@ -14,6 +14,7 @@ import { articlePath, config, formatPublicId, type Lang } from '@/lib/config';
 import { originOf } from '@/lib/site';
 import { trending } from '@/lib/articles';
 import TimeAgo from '@/components/TimeAgo';
+import LogoMark from '@/components/LogoMark';
 import ReactionBar from '@/components/ReactionBar';
 import Track from '@/components/Track';
 import Comments from '@/components/Comments';
@@ -88,27 +89,27 @@ export default async function ArticlePage({ params }: Props) {
     q<{ kind: string; note: string; created_at: string }>('select kind, note, created_at from article_corrections where article_id = $1::uuid order by created_at', [a.id]).catch(() => []),
     q<FeedItem & { article_id: string }>(
       `select x.id as article_id, x.format, t.title, t.summary, t.slug, t.lang, x.published_at,
-         (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = x.category_id) as category,
+         (select c.name_en from categories c where c.id = x.category_id) as category,
          (select count(*) from reactions r where r.article_id = x.id)::int as reactions,
          (select count(*) from comments c where c.article_id = x.id and c.status = 'visible')::int as comments,
          (select count(*) from analytics_events e where e.article_id = x.id and e.kind = 'view')::int as views
        from articles x join article_translations t on t.article_id = x.id
        where x.category_id = (select category_id from articles where id = $1::uuid) and x.id <> $1::uuid
-         and t.lang = $2 and t.status = 'published' and x.status in ('published','corrected')
-       order by x.published_at desc limit 4`, [a.id, a.lang]).catch(() => []),
+         and t.lang = (select t2.lang from article_translations t2 where t2.article_id = x.id and t2.status = 'published' order by (t2.lang = 'en') desc limit 1) and t.status = 'published' and x.status in ('published','corrected')
+       order by x.published_at desc limit 4`, [a.id]).catch(() => []),
     q<{ n: number }>("select count(*)::int as n from analytics_events where article_id = $1::uuid and kind = 'view'", [a.id]).then((r) => r[0]?.n ?? 0).catch(() => 0),
     q<{ value: unknown }>("select value from settings where key = 'watermark_enabled'").then((r) => r[0]?.value !== false).catch(() => true),
     // Interlinking: the digest this story appeared in, the next/previous story in its section, and what is trending.
     q<{ d: string }>('select g.digest_date::text as d from digest_items i join digests g on g.id = i.digest_id where i.article_id = $1::uuid order by g.digest_date desc limit 1', [a.id]).then((r) => r[0]?.d ?? null).catch(() => null),
     q<{ dir: string; title: string; slug: string; lang: Lang }>(
       `(select 'prev' as dir, t.title, t.slug, t.lang from articles x join article_translations t on t.article_id = x.id
-          where x.category_id = (select category_id from articles where id = $1::uuid) and t.lang = $2 and t.status = 'published' and x.status in ('published','corrected')
+          where x.category_id = (select category_id from articles where id = $1::uuid) and t.lang = (select t2.lang from article_translations t2 where t2.article_id = x.id and t2.status = 'published' order by (t2.lang = 'en') desc limit 1) and t.status = 'published' and x.status in ('published','corrected')
             and x.published_at < (select published_at from articles where id = $1::uuid) order by x.published_at desc limit 1)
        union all
        (select 'next', t.title, t.slug, t.lang from articles x join article_translations t on t.article_id = x.id
-          where x.category_id = (select category_id from articles where id = $1::uuid) and t.lang = $2 and t.status = 'published' and x.status in ('published','corrected')
-            and x.published_at > (select published_at from articles where id = $1::uuid) order by x.published_at asc limit 1)`, [a.id, a.lang]).catch(() => []),
-    trending(a.lang).then((r) => r.filter((x) => x.slug !== a.slug).slice(0, 5)).catch(() => [] as FeedItem[]),
+          where x.category_id = (select category_id from articles where id = $1::uuid) and t.lang = (select t2.lang from article_translations t2 where t2.article_id = x.id and t2.status = 'published' order by (t2.lang = 'en') desc limit 1) and t.status = 'published' and x.status in ('published','corrected')
+            and x.published_at > (select published_at from articles where id = $1::uuid) order by x.published_at asc limit 1)`, [a.id]).catch(() => []),
+    trending('all').then((r) => r.filter((x) => x.slug !== a.slug).slice(0, 5)).catch(() => [] as FeedItem[]),
   ]);
   const o = originOf(headers());
   const ld = {
@@ -117,55 +118,52 @@ export default async function ArticlePage({ params }: Props) {
     url: o + articlePath(a.lang, a.slug), mainEntityOfPage: o + articlePath(a.lang, a.slug),
     publisher: { '@type': 'Organization', name: config.brand },
   };
-  const tx = a.lang === 'te'
-    ? { fix: 'సవరణలు మరియు అప్‌డేట్‌లు', rel: 'సంబంధిత కథనాలు', missing: 'ఈ కథనం యొక్క తెలుగు వెర్షన్ ఇంకా రాయబడలేదు.', read: 'ఆంగ్ల వెర్షన్ చదవండి', corr: 'సవరణ', upd: 'అప్‌డేట్', photo: 'ఫోటో', views: 'వీక్షణలు', min: 'నిమి. చదవడం' }
-    : { fix: 'Corrections and updates', rel: 'Related stories', missing: 'The Telugu text of this story has not been written yet.', read: 'Read the English version', corr: 'Correction', upd: 'Update', photo: 'Photo', views: 'views', min: 'min read' };
-
+  const tx = { fix: 'Corrections and updates', rel: 'Related stories', missing: 'The text of this story has not been written yet.', corr: 'Correction', upd: 'Update', photo: 'Photo', views: 'views', min: 'min read' };
 
   return (
-    <div className="space-y-3">
+    <div className="article-wide space-y-4">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
       <ReadingProgress />
 
       {/* 1. The story */}
-      <article lang={a.lang} className="glass rounded-lg p-5 md:p-8">
+      <article lang={a.lang} className="art-card">
         {a.status === 'withdrawn' && (
-          <p role="status" className="mb-4 rounded-md bg-[var(--soft)] p-3 text-sm">{a.lang === 'te' ? 'ఈ కథనాన్ని ప్రచురణకర్తలు ఉపసంహరించారు.' : 'This story has been withdrawn by the publisher.'}</p>
+          <p role="status" className="mb-4 rounded-md bg-[var(--soft)] p-3 text-sm">This story has been withdrawn by the publisher.</p>
         )}
         <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-[var(--mu)]">
-          <Link href={a.lang === 'te' ? '/te' : '/'} className="hover:text-[var(--tx)] hover:underline">{a.lang === 'te' ? 'హోమ్' : 'Home'}</Link>
+          <Link href="/" className="hover:text-[var(--tx)] hover:underline">Home</Link>
           {a.category && <><span aria-hidden="true">›</span><Link href={`/categories/${a.category}`} className="hover:text-[var(--tx)] hover:underline">{a.category.replace(/-/g, ' ')}</Link></>}
         </nav>
         <header className="flex items-center gap-3">
-          <span aria-hidden="true" className="grid h-11 w-11 flex-none place-items-center rounded-full bg-[var(--bl)] text-sm font-extrabold text-[var(--bg)]">{config.brand.replace(/[^A-Z]/g, '').slice(0, 2) || config.brand.slice(0, 2).toUpperCase()}</span>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-            <b>{config.brand} Desk</b>
-            <span className="text-[var(--mu)]">
-              {a.published_at && <TimeAgo iso={a.published_at} lang={a.lang} />} · {minutes} {tx.min} · {views.toLocaleString(a.lang === 'te' ? 'te-IN' : 'en-IN')} {views === 1 && a.lang !== 'te' ? 'view' : tx.views}
+          <LogoMark size={48} className="shrink-0" />
+          <div className="min-w-0 text-sm">
+            <b className="block text-[15px]">{config.brand}</b>
+            <span className="block text-[var(--mu)]">
+              {a.published_at && <TimeAgo iso={a.published_at} full />}
             </span>
+            <span className="block text-[13px] text-[var(--mu)]">{minutes} {tx.min} · {views.toLocaleString('en-IN')} {views === 1 ? 'view' : tx.views}</span>
           </div>
         </header>
 
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           {a.category && <Link href={`/categories/${a.category}`} className="chip">{a.category}</Link>}
-          {other && a.other_slug && <Link className="text-[var(--bl)] underline" hrefLang={other} href={articlePath(other, a.other_slug)}>{other === 'te' ? 'తెలుగు' : 'English'}</Link>}
           <span className="text-[var(--mu)]">{formatPublicId(a.public_id)}</span>
         </div>
 
-        <h1 className="headline mt-3 text-[30px] font-bold leading-[1.2] md:text-[40px]">{a.title}</h1>
-        {a.summary && <p className="mt-3 text-[19px] leading-relaxed text-[var(--t2)]">{a.summary}</p>}
+        <h1 lang={a.lang} className="headline art-title">{a.title}</h1>
+        {a.summary && <p lang={a.lang} className="art-dek">{a.summary}</p>}
 
         <ReaderTools lang={a.lang} title={a.title} />
 
         {a.cover_id && !coverInBody && (
           <figure className="mt-6">
-            <img src={a.cover_url ?? `/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="w-full rounded-md object-cover" />
+            <img src={a.cover_url ?? `/media/${a.cover_id}?w=1600`} alt={a.title} loading="eager" className="mx-auto block h-auto max-h-[80vh] w-full rounded-xl object-contain" />
           </figure>
         )}
 
         {hasBody
           ? <><div lang={a.lang} className="article mt-6 text-[var(--t2)]" dangerouslySetInnerHTML={{ __html: sanitize(a.body_html) }} /><VideoGuard /></>
-          : <p className="mt-6 rounded-md bg-[var(--soft)] p-4">{tx.missing} {other && a.other_slug && <Link className="text-[var(--bl)] underline" href={articlePath(other, a.other_slug)}>{tx.read}</Link>}</p>}
+          : <p className="mt-6 rounded-md bg-[var(--soft)] p-4">{tx.missing}</p>}
 
         {fixes.length > 0 && (
           <section aria-label={tx.fix} className="mt-8 border-t border-[var(--line)] pt-4">
@@ -175,7 +173,7 @@ export default async function ArticlePage({ params }: Props) {
                 <li key={i} className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md bg-[var(--sf)] px-2.5 py-0.5 text-xs font-bold text-[var(--wr)]">{f.kind === 'correction' ? tx.corr : tx.upd}</span>
                   <span className="text-[var(--t2)]">{f.note}</span>
-                  <time className="text-[var(--mu)]" dateTime={f.created_at}>{new Date(f.created_at).toLocaleDateString(a.lang === 'te' ? 'te-IN' : 'en-IN')}</time>
+                  <time className="text-[var(--mu)]" dateTime={f.created_at}>{new Date(f.created_at).toLocaleDateString('en-IN')}</time>
                 </li>
               ))}
             </ul>
@@ -183,12 +181,12 @@ export default async function ArticlePage({ params }: Props) {
         )}
 
         {a.tags?.length > 0 && (
-          <ul className="mt-6 flex flex-wrap gap-2" aria-label={a.lang === 'te' ? 'హ్యాష్‌ట్యాగ్‌లు' : 'Hashtags'}>
-            {a.tags.map((t) => <li key={t}><Link href={`/search?q=${encodeURIComponent(t)}&lang=${a.lang}`} className="rounded-md bg-[var(--sf)] px-3 py-1 text-sm font-bold text-[var(--bl)] hover:underline">#{t}</Link></li>)}
+          <ul className="mt-6 flex flex-wrap gap-2" aria-label="Hashtags">
+            {a.tags.map((t) => <li key={t}><Link href={`/search?q=${encodeURIComponent(t)}`} className="rounded-md bg-[var(--sf)] px-3 py-1 text-sm font-bold text-[var(--bl)] hover:underline">#{t}</Link></li>)}
           </ul>
         )}
 
-        {digest && <p className="mt-6 text-sm text-[var(--mu)]">{a.lang === 'te' ? 'ఈ కథనం' : 'Featured in the'} <Link className="text-[var(--bl)] underline" href={`/daily-digest?d=${digest}${a.lang === 'te' ? '&l=te' : ''}`}>{a.lang === 'te' ? 'డైలీ డైజెస్ట్‌లో ఉంది' : 'Daily Digest'}</Link></p>}
+        {digest && <p className="mt-6 text-sm text-[var(--mu)]">Featured in the <Link className="text-[var(--bl)] underline" href={`/daily-digest?d=${digest}`}>Daily Digest</Link></p>}
         <div className="mt-6"><ReactionBar articleId={a.id} /></div>
         <div className="mt-4"><ShareBar title={a.title} code={shortCode('A', a.public_id)} /></div>
       </article>
@@ -199,25 +197,25 @@ export default async function ArticlePage({ params }: Props) {
       {/* 3. Related stories, after the comments */}
       {related.length > 0 && (
         <section aria-labelledby="rel" className="space-y-3">
-          <h2 id="rel" className="headline px-1 text-[26px] font-bold text-[var(--bl)]">{tx.rel}</h2>
-          <ul className="space-y-4">
+          <h2 id="rel" className="section-title">{tx.rel}</h2>
+          <ul className="feed">
             {related.map((r) => <FeedCard key={r.lang + r.slug} a={r} />)}
           </ul>
         </section>
       )}
 
       {siblings.length > 0 && (
-        <nav aria-label={a.lang === 'te' ? 'ఈ విభాగంలో' : 'In this section'} className="grid gap-3 sm:grid-cols-2">
+        <nav aria-label="In this section" className="grid gap-3 sm:grid-cols-2">
           {['prev', 'next'].map((dir) => { const x = siblings.find((r) => r.dir === dir); return x ? (
             <Link key={dir} href={articlePath(x.lang, x.slug)} className={`fc block ${dir === 'next' ? 'sm:text-right' : ''}`}>
-              <span className="tp">{dir === 'prev' ? (a.lang === 'te' ? '← మునుపటి' : '← Earlier') : (a.lang === 'te' ? 'తరువాతి →' : 'Newer →')}</span>
+              <span className="tp">{dir === 'prev' ? '← Earlier' : 'Newer →'}</span>
               <span className="headline mt-1 line-clamp-2 block text-[1.05rem] font-bold leading-snug">{x.title}</span>
             </Link>) : <span key={dir} />; })}
         </nav>
       )}
       {hot.length > 0 && (
         <section aria-labelledby="hot" className="panel">
-          <h2 id="hot" className="gh">{a.lang === 'te' ? 'ట్రెండింగ్' : 'Trending now'}</h2>
+          <h2 id="hot" className="gh">Trending now</h2>
           {hot.map((h) => <Link key={h.lang + h.slug} href={articlePath(h.lang, h.slug)} className="rl text-[15px]"><span className="line-clamp-2">{h.title}</span></Link>)}
         </section>
       )}

@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { q } from './db';
-import type { Lang } from './config';
+import type { Lang, FeedLang } from './config';
 import { cachedFeed } from './feedCache';
 
 export type ArticleView = {
@@ -12,7 +12,7 @@ export type ArticleView = {
 
 export const getBySlug = cache(async (lang: Lang, slug: string): Promise<ArticleView | null> => {
   const rows = await q<ArticleView>(
-    `select a.id, a.public_id, a.status, a.published_at, a.updated_at, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, t.title, t.summary, t.body_html, t.seo_title, t.seo_description, t.og_media_id, t.lang, t.slug, t.tags,
+    `select a.id, a.public_id, a.status, a.published_at, a.updated_at, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, t.title, t.summary, t.body_html, t.seo_title, t.seo_description, t.og_media_id, t.lang, t.slug, t.tags,
        (select array_agg(t2.lang) from article_translations t2 where t2.article_id = a.id and t2.status = 'published') as langs,
        (select t3.slug from article_translations t3 where t3.article_id = a.id and t3.lang <> t.lang and t3.status = 'published') as other_slug,
        (select slug from categories c where c.id = a.category_id) as category
@@ -22,25 +22,29 @@ export const getBySlug = cache(async (lang: Lang, slug: string): Promise<Article
   return rows[0] ?? null;
 });
 
-export type FeedItem = { article_id?: string; public_id?: number | string; reactions?: number; comments?: number; views?: number; score?: number; format: string; title: string; summary: string | null; slug: string; lang: Lang; published_at: string; category: string | null ; cover_id?: string | null; cover_url?: string | null; video_secs?: number | null; };
+export type FeedItem = { article_id?: string; public_id?: number | string; reactions?: number; comments?: number; views?: number; score?: number; format: string; title: string; summary: string | null; slug: string; lang: Lang; published_at: string; category: string | null ; cover_id?: string | null; cover_url?: string | null; video_secs?: number | null; video_id?: string | null; };
 
-const latestQuery = (lang: Lang, fmt?: string) => q<FeedItem>(
-  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
+
+/** One row per post. With lang = 'all' a post written in either language appears once (English wins if both exist). */
+const LANG_OK = (p: string) => `(case when ${p}::text = 'all' then t.lang = (select t2.lang from article_translations t2 where t2.article_id = a.id and t2.status = 'published' order by (t2.lang = 'en') desc limit 1) else t.lang = ${p}::text end)`;
+
+const latestQuery = (lang: FeedLang, fmt?: string) => q<FeedItem>(
+  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
        ((select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view') + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1) / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.5) as score, t.title, t.summary, t.slug, t.lang, a.published_at,
-     (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category
+     (select c.name_en from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
-   where t.lang = $1 and t.status = 'published' and a.status in ('published','corrected') and ($2::text is null or a.format = $2)
+   where ${LANG_OK('$1')} and t.status = 'published' and a.status in ('published','corrected') and ($2::text is null or a.format = $2)
    order by a.published_at desc limit 20`, [lang, fmt ?? null]);
 
 /** Homepage "Latest": cached for FEED_TTL seconds, cleared the moment a post changes. */
 export const latest = cachedFeed('latest', latestQuery);
 
-export const search = (term: string, lang: Lang) => q<FeedItem>(
-  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
+export const search = (term: string, lang: FeedLang) => q<FeedItem>(
+  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
        ((select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view') + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1) / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.5) as score, t.title, t.summary, t.slug, t.lang, a.published_at,
-     (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category
+     (select c.name_en from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
-   where t.lang = $2 and t.status = 'published' and a.status in ('published','corrected')
+   where ${LANG_OK('$2')} and t.status = 'published' and a.status in ('published','corrected')
      and (to_tsvector('simple', t.title || ' ' || coalesce(t.summary, '')) @@ plainto_tsquery('simple', $1)
           or strpos(lower(t.title), lower($1)) > 0 or t.title % $1 or exists (select 1 from unnest(t.tags) tg where tg = lower($1)))
    order by greatest(similarity(t.title, $1), ts_rank(to_tsvector('simple', t.title), plainto_tsquery('simple', $1))) desc, a.published_at desc
@@ -70,25 +74,25 @@ const RANKED = `
     ) z group by category_id
   ), mx as (select greatest(max(w), 1) as m from aff),
   scored as (
-    select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, a.category_id, a.published_at, t.title, t.summary, t.slug, t.lang,
+    select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, a.category_id, a.published_at, t.title, t.summary, t.slug, t.lang,
       (select count(*) from reactions r where r.article_id = a.id)::int as reactions,
       (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments,
       (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
-      (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category,
+      (select c.name_en from categories c where c.id = a.category_id) as category,
       ((eng.v + 2 * eng.rd + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1)
         / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.35))
         * (1 + 1.5 * coalesce((select w from aff where aff.category_id = a.category_id), 0) / (select m from mx)) as base
     from article_translations t join articles a on a.id = t.article_id join eng on eng.id = a.id
-    where t.lang = $1 and t.status = 'published' and ($3::text is null or a.format = $3)
+    where ${LANG_OK('$1')} and t.status = 'published' and ($3::text is null or a.format = $3)
   ), diverse as (
     select *, row_number() over (partition by category_id order by base desc) as rn from scored
   )
-  select article_id, public_id, format, cover_id, cover_url, video_secs, published_at, title, summary, slug, lang, reactions, comments, views, category, base / (1 + 0.4 * (rn - 1)) as score
+  select article_id, public_id, format, cover_id, cover_url, video_secs, video_id, published_at, title, summary, slug, lang, reactions, comments, views, category, base / (1 + 0.4 * (rn - 1)) as score
   from diverse order by score desc, published_at desc limit 30`;
 
-export const forYou = (lang: Lang, userId: string, fmt?: string) => q<FeedItem>(RANKED, [lang, userId, fmt ?? null, 14]);
+export const forYou = (lang: FeedLang, userId: string, fmt?: string) => q<FeedItem>(RANKED, [lang, userId, fmt ?? null, 14]);
 /** What is hot right now for everyone: last 3 days, no personal weighting. */
-const trendingQuery = (lang: Lang, fmt?: string) => q<FeedItem>(RANKED, [lang, null, fmt ?? null, 3]);
+const trendingQuery = (lang: FeedLang, fmt?: string) => q<FeedItem>(RANKED, [lang, null, fmt ?? null, 3]);
 export const trending = cachedFeed('trending', trendingQuery);
 
 /** If a story's slug was changed, the old address still resolves: returns the current slug to redirect to. */
@@ -97,14 +101,14 @@ export const redirectedSlug = cache(async (lang: Lang, slug: string): Promise<st
     `select t.slug from slug_redirects r join article_translations t on t.article_id = r.article_id and t.lang = r.lang
      where r.lang = $1 and r.old_slug = $2 and t.status = 'published' limit 1`, [lang, slug.normalize('NFC')]).catch(() => []))[0]?.slug ?? null);
 
-const videosQuery = (lang: Lang) => q<FeedItem>(
+const videosQuery = (lang: FeedLang) => q<FeedItem>(
   `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id,
           (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url,
-          (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs,
+          (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id,
           a.published_at, t.title, t.summary, t.slug, t.lang,
-          (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category
+          (select c.name_en from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
-   where t.lang = $1 and t.status = 'published' and a.status in ('published','corrected')
+   where ${LANG_OK('$1')} and t.status = 'published' and a.status in ('published','corrected')
      and (a.format = 'video' or exists (select 1 from media_assets v where v.poster_id = a.cover_media_id))
    order by a.published_at desc limit 36`, [lang]);
 /** Stories built around a video (the /videos page). Cached like the other shared feeds. */

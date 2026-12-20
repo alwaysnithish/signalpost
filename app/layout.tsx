@@ -20,7 +20,6 @@ import CategoryBar from '@/components/CategoryBar';
 import Wordmark from '@/components/Wordmark';
 import LogoMark from '@/components/LogoMark';
 import ScrollHeader from '@/components/ScrollHeader';
-import LangSwitch from '@/components/LangSwitch';
 import BackToTop from '@/components/BackToTop';
 import RouteProgress from '@/components/RouteProgress';
 import { SidePanel, DrawerButton } from '@/components/SidePanel';
@@ -38,8 +37,8 @@ export const fetchCache = 'default-cache';
 
 export const viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b1e2d' },
+    { media: '(prefers-color-scheme: light)', color: '#f1f5fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#070f1c' },
   ],
 };
 
@@ -50,8 +49,7 @@ export const metadata = {
   alternates: {
     types: {
       'application/rss+xml': [
-        { url: '/feed.xml', title: `${config.brand} (English)` },
-        { url: '/te/feed.xml', title: `${config.brand} (తెలుగు)` },
+        { url: '/feed.xml', title: config.brand },
       ],
     },
   },
@@ -123,7 +121,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <DrawerButton side="right" label="Open today panel" className="max-sm:!hidden">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6" /></svg>
               </DrawerButton>
-              <LangSwitch />
               <ThemeToggle />
             </div>
           </div>

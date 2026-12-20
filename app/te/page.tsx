@@ -1,5 +1,6 @@
-import Home from '@/components/Home';
+import { redirect } from 'next/navigation';
+// The separate Telugu edition is gone: posts of every language now share one feed. Old /te links land on the home page.
 export const dynamic = 'force-dynamic';
-export default function Page({ searchParams }: { searchParams: { f?: string; tab?: string } }) {
-  return <Home lang="te" fmt={searchParams.f} tab={searchParams.tab} />;
+export default function Page() {
+  redirect('/');
 }

@@ -11,7 +11,7 @@ type Story = { title: string; slug: string; lang: Lang; summary: string | null; 
 
 export default async function Page({ searchParams }: { searchParams: { q?: string; lang?: string; t?: string } }) {
   const term = (searchParams.q ?? '').trim().slice(0, 100);
-  const lang: Lang = searchParams.lang === 'te' ? 'te' : 'en';
+  const lang = 'all';
   const type = TYPES.some(([k]) => k === searchParams.t) ? searchParams.t! : 'all';
   const showStories = ['all', 'articles', 'digest', 'live'].includes(type);
   const showPolls = type === 'all' || type === 'polls';
@@ -25,9 +25,9 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
        group by tg order by n desc limit 12`).catch(() => []),
     showStories ? q<Story>(
       `select t.title, t.slug, t.lang, t.summary, a.format, t.tags, a.published_at,
-         (select case when $2 = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category
+         (select c.name_en from categories c where c.id = a.category_id) as category
        from article_translations t join articles a on a.id = t.article_id
-       where t.lang = $2 and t.status = 'published' and a.status in ('published','corrected')
+       where ($2 = 'all' or t.lang = $2) and t.lang = (select t2.lang from article_translations t2 where t2.article_id = a.id and t2.status = 'published' order by (t2.lang = 'en') desc limit 1) and t.status = 'published' and a.status in ('published','corrected')
          and ($1 = '' or to_tsvector('simple', t.title || ' ' || coalesce(t.summary, '')) @@ plainto_tsquery('simple', $1)
               or strpos(lower(t.title), lower($1)) > 0 or t.title % $1 or exists (select 1 from unnest(t.tags) tg where tg = lower($1)))
          and ($3 = 'all' or ($3 = 'articles' and a.format = 'article') or ($3 = 'digest' and a.format = 'digest') or ($3 = 'live' and a.format = 'live'))
@@ -39,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
   ]);
 
   const qs = (over: Record<string, string>) => {
-    const p = new URLSearchParams({ q: term, t: type, lang, ...over });
+    const p = new URLSearchParams({ q: term, t: type, ...over });
     return `/search?${p.toString()}`;
   };
   const chip = (on: boolean) => `whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-bold ${on ? 'bg-[var(--bl)] text-[var(--bg)]' : 'glass text-[var(--t2)]'}`;
@@ -48,12 +48,11 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
   const total = (stories?.length ?? 0) + polls.length + communities.length;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 wide-page">
       {/* Search bar in the centre of the page */}
       <section className="glass rounded-lg p-5">
         <form action="/search" role="search" className="space-y-3">
           <input type="hidden" name="t" value={type} />
-          <input type="hidden" name="lang" value={lang} />
           <input name="q" type="search" defaultValue={term} placeholder="Search stories, topics, people" aria-label="Search"
             className="w-full rounded-md border border-[var(--line)] px-5 py-3 text-base" />
         </form>
@@ -67,7 +66,7 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
           {trending.length === 0
             ? <p className="text-sm text-[var(--mu)]">Hashtags will appear here as stories are published.</p>
             : <div className="flex flex-wrap gap-2">{trending.map((t) => (
-                <Link key={t.tag} href={`/search?q=${encodeURIComponent(t.tag)}&lang=${lang}`} className={tag}>#{t.tag}</Link>
+                <Link key={t.tag} href={`/search?q=${encodeURIComponent(t.tag)}`} className={tag}>#{t.tag}</Link>
               ))}</div>}
         </div>
       </section>
@@ -83,10 +82,10 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
                 <span className="chip">{s.format === 'article' ? 'Articles' : s.format === 'digest' ? 'Digest' : s.format === 'live' ? 'Live' : s.format}</span>
                 <b className="headline text-base">{s.title}</b>
               </Link>
-              <p className="mt-1 text-sm text-[var(--mu)]">{s.category ?? ''}{s.category ? ' · ' : ''}{timeAgo(s.published_at, s.lang)}</p>
+              <p className="mt-1 text-sm text-[var(--mu)]">{s.category ?? ''}{s.category ? ' · ' : ''}{timeAgo(s.published_at, 'en')}</p>
               {s.tags?.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {s.tags.map((t) => <Link key={t} href={`/search?q=${encodeURIComponent(t)}&lang=${lang}`} className={tag}>#{t}</Link>)}
+                  {s.tags.map((t) => <Link key={t} href={`/search?q=${encodeURIComponent(t)}`} className={tag}>#{t}</Link>)}
                 </div>
               )}
             </div>

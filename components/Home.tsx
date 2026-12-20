@@ -4,15 +4,15 @@ import { latest, forYou, trending, type FeedItem } from '@/lib/articles';
 import LiveNow, { type LiveEv } from './LiveNow';
 import { getUser } from '@/lib/auth';
 import { q } from '@/lib/db';
-import { config, type Lang } from '@/lib/config';
+import { config } from '@/lib/config';
 import { originOf } from '@/lib/site';
 import FeedCard from './FeedCard';
-import TopStories from './TopStories';
+import DigestCountdown from './DigestCountdown';
 
 const FM: [string, string][] = [
   ['', 'All'],
-  ['article', 'Articles'],
-  ['short', 'Short posts'],
+  ['article', 'Posts'],
+  ['short', 'Quick takes'],
   ['image', 'Photos'],
   ['video', 'Videos'],
   ['digest', 'Digest'],
@@ -23,14 +23,14 @@ const FM: [string, string][] = [
 ];
 
 export default async function Home({
-  lang,
   fmt,
   tab,
 }: {
-  lang: Lang;
   fmt?: string;
   tab?: string;
 }) {
+  // One feed for everything: a post shows up once, in whatever language it was written.
+  const lang = 'all' as const;
   const f = FM.some(([k]) => k === fmt) ? fmt || undefined : undefined;
 
   const u = await getUser().catch(() => null);
@@ -48,7 +48,7 @@ export default async function Home({
 
   const personal = active === 'foryou' && !!u;
 
-  const [items, liveNow, digest] = await Promise.all([
+  const [items, liveNow, digest, dt] = await Promise.all([
     (
       personal
         ? forYou(lang, u!.id, f)
@@ -70,7 +70,10 @@ export default async function Home({
        order by d.digest_date desc
        limit 1`,
     ).catch(() => []),
+
+    q<{ value: unknown }>("select value from settings where key = 'digest_time'").catch(() => []),
   ]);
+  const digestTime = typeof dt[0]?.value === 'string' ? (dt[0].value as string) : '21:00';
 
   const hiddenRows = u
     ? await q<{ article_id: string }>(
@@ -82,34 +85,17 @@ export default async function Home({
   const hidden = new Set(hiddenRows.map((r) => r.article_id));
 
   const visible = (items ?? []).filter((i) => !i.article_id || !hidden.has(i.article_id));
-  // A front-page block (lead story + three more) when there are enough stories and no post-type filter is on.
-  const hasCover = (a: FeedItem) => !!(a.cover_url || a.cover_id);
-  const hero = !f && visible.length >= 5 ? visible.find(hasCover) ?? null : null;
-  const side = hero ? visible.filter((a) => a !== hero).slice(0, 3) : [];
-  const shown = new Set<FeedItem>(hero ? [hero, ...side] : []);
-  const rest = visible.filter((a) => !shown.has(a));
+  const rest = visible;
 
-  const base = lang === 'te' ? '/te' : '/';
-  const T =
-    lang === 'te'
-      ? {
-          fy: 'మీకోసం',
-          lt: 'తాజా',
-          tr: 'ట్రెండింగ్',
-          dg: 'నేటి డైజెస్ట్',
-          dgn: 'కథనాలు',
-          err: 'వార్తలను లోడ్ చేయడం సాధ్యం కాలేదు. కొంతసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
-          empty: 'ఇంకా ప్రచురించిన వార్తలు లేవు.',
-        }
-      : {
-          fy: 'For you',
-          lt: 'Latest',
-          tr: 'Trending',
-          dg: "Today's digest",
-          dgn: 'stories',
-          err: 'Stories could not be loaded. Try again in a moment.',
-          empty: 'No stories here yet.',
-        };
+  const T = {
+    fy: 'For you',
+    lt: 'Latest',
+    tr: 'Trending',
+    dg: "Today's digest",
+    dgn: 'stories',
+    err: 'Stories could not be loaded. Try again in a moment.',
+    empty: 'No stories here yet.',
+  };
 
   const o = originOf(headers());
   const site = {
@@ -125,12 +111,12 @@ export default async function Home({
   };
   // "For you" only makes sense when signed in.
   const tabs: ['foryou' | 'latest' | 'trending', string][] = [...(u ? ([['foryou', T.fy]] as ['foryou', string][]) : []), ['latest', T.lt], ['trending', T.tr]];
-  const link = (extra: string) => `${base}?${extra}`;
+  const link = (extra: string) => `/?${extra}`;
 
   return (
-    <div lang={lang} className="feed-wide space-y-4">
+    <div className="feed-wide space-y-4">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(site).replace(/</g, '\\u003c') }} />
-      <h1 className="sr-only">{lang === 'te' ? 'తాజా వార్తలు' : 'Latest news'}</h1>
+      <h1 className="sr-only">RawSignal feed</h1>
 
       <LiveNow initial={liveNow} />
 
@@ -155,10 +141,11 @@ export default async function Home({
         ))}
       </nav>
 
-      {hero && <TopStories hero={hero} side={side} lang={lang} />}
+      {/* Tonight's digest countdown: always on screen. Laptops show it in the left rail; phones get it here. */}
+      <DigestCountdown time={digestTime} card />
 
       {digest[0] && (
-        <Link href={`/daily-digest?d=${digest[0].d}${lang === 'te' ? '&l=te' : ''}`} className="fc flex items-center justify-between gap-3 !p-3.5">
+        <Link href={`/daily-digest?d=${digest[0].d}`} className="fc flex items-center justify-between gap-3 !p-3.5">
           <span>
             <span className="tp block">{T.dg}</span>
             <span className="headline text-[1.05rem] font-bold">{digest[0].n} {T.dgn}</span>

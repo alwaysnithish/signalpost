@@ -218,5 +218,5 @@ Notes: `npm install` itself needs the proxy too (`npm config set proxy http://pr
 ## Social icons, logo and video lengths
 
 - **Social icons in the footer:** sign in as admin and open `/admin/social` (also linked from your account page and the Studio page). Paste your profile addresses for X, Facebook, Instagram, YouTube, WhatsApp and Telegram. Only an `https` address on that platform's own website is accepted. A box left empty hides that icon. Changes appear within a few minutes, with no redeploy. You can also set `SOCIAL_X_URL`, `SOCIAL_FACEBOOK_URL`, `SOCIAL_INSTAGRAM_URL`, `SOCIAL_YOUTUBE_URL`, `SOCIAL_WHATSAPP_URL` and `SOCIAL_TELEGRAM_URL` in the environment.
-- **Logo:** the Raw Signal mark is `components/LogoMark.tsx` (traced from your artwork). The favicon, home-screen icons and default share image were generated from it.
+- **Logo:** the RawSignal mark is `components/LogoMark.tsx` (traced from your artwork). The favicon, home-screen icons and default share image were generated from it.
 - **Video length badges** ("1:23" on video cards) come from the length saved when a video is uploaded. Videos uploaded before this update show no badge. Run `node scripts/db.mjs migrate` to add the new column (migration 018).
