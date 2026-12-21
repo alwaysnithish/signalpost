@@ -1,8 +1,9 @@
 import sanitizeHtml from 'sanitize-html';
 import { isS3Url } from './s3url';
+import { EMBED_HOSTS } from './embeds';
 
 // Allowlist sanitizer. Runs on save and again on render.
-// Embeds: YouTube only (privacy-enhanced host), inside a sandboxed frame.
+// Embeds: only the providers listed in lib/embeds.ts (YouTube privacy host, Vimeo, Instagram, X, Spotify, Google Maps and so on), inside a sandboxed frame.
 // Video: only files uploaded to this site (/media/<id> or our own storage bucket). Other links become plain links.
 export const sanitize = (html: string) => sanitizeHtml(html, {
   allowedTags: ['h2', 'h3', 'h4', 'p', 'br', 'strong', 'em', 'u', 's', 'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'figure', 'figcaption',
@@ -16,14 +17,15 @@ export const sanitize = (html: string) => sanitizeHtml(html, {
     th: ['colspan', 'rowspan'],
     td: ['colspan', 'rowspan'],
   },
-  allowedClasses: { figure: ['wide', 'full', 'linkcard', 'doc', ''] },
+  allowedClasses: { figure: ['wide', 'full', 'linkcard', 'doc', 'embed', ''] },
   allowedSchemes: ['http', 'https', 'mailto'],
-  allowedIframeHostnames: ['www.youtube-nocookie.com'],
+  allowedIframeHostnames: EMBED_HOSTS,
   transformTags: {
     a: sanitizeHtml.simpleTransform('a', { rel: 'noopener noreferrer nofollow' }),
     img: sanitizeHtml.simpleTransform('img', { loading: 'lazy' }),
     iframe: sanitizeHtml.simpleTransform('iframe', {
-      sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups',
+      sandbox: 'allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms',
+      allow: 'fullscreen; encrypted-media; picture-in-picture; clipboard-write',
       loading: 'lazy',
       referrerpolicy: 'strict-origin-when-cross-origin',
     }),

@@ -11,7 +11,6 @@ const ITEMS = {
   videos: { href: '/videos', label: 'Videos', icon: icon(<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10 9.4v5.2l4.4-2.6z" fill="currentColor" stroke="none" /></>) },
   live: { href: '/live', label: 'Live', icon: icon(<><circle cx="12" cy="12" r="2" /><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10" /></>) },
   digest: { href: '/daily-digest', label: 'Daily Digest', icon: icon(<path d="M4 4h13v16H6a2 2 0 0 1-2-2zM17 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h5" />) },
-  communities: { href: '/communities', label: 'Communities', icon: icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-4-5.5" /></>) },
   polls: { href: '/polls', label: 'Polls', icon: icon(<path d="M5 20V10M12 20V4M19 20v-7" />) },
   verify: { href: '/verify', label: 'Verify', icon: icon(<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />) },
   notifications: { href: '/notifications', label: 'Alerts', icon: icon(<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" />) },
@@ -32,7 +31,7 @@ export function LeftPanel({ unread = 0, roles = [] }: { unread?: number; roles?:
   const create: K[] = [...(staff ? (['studio'] as K[]) : []), ...(isAdmin ? (['analytics'] as K[]) : [])];
   const groups: [string, K[]][] = [
     ['Explore', ['home', 'search', 'topics', 'videos', 'live', 'digest']],
-    ['You', ['notifications', 'saved', 'communities', 'polls', 'profile']],
+    ['You', ['notifications', 'saved', 'polls', 'profile']],
     ...(create.length ? [['Create', create] as [string, K[]]] : []),
   ];
   return (

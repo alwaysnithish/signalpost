@@ -7,7 +7,7 @@ import { markAllRead, savePrefs } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Notifications' };
-const KINDS: [string, string][] = [['reply', 'Replies to my comments'], ['digest', 'Daily digest ready'], ['community', 'Community activity'], ['poll', 'Poll results'], ['system', 'Account and safety notices']];
+const KINDS: [string, string][] = [['reply', 'Replies to my comments'], ['digest', 'Daily digest ready'], ['poll', 'Poll results'], ['system', 'Account and safety notices']];
 
 export default async function Page() {
   const u = await getUser();

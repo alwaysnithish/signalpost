@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { sanitize } from '@/lib/sanitize';
+import { mediaFamily, stripCoverMedia } from '@/lib/mediaDedupe';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,5 +13,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
      where a.id = $1::uuid and t.status = 'published' and a.status in ('published','corrected')
      order by (t.lang = 'en') desc limit 1`, [params.id]).catch(() => []);
   if (!rows[0]) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  return NextResponse.json({ html: sanitize(rows[0].body_html), lang: rows[0].lang }, { headers: { 'cache-control': 'public, max-age=30' } });
+  // The card already shows the cover picture or video above the text, so it is taken out of the opened text.
+  const cover = (await q<{ cover_media_id: string | null }>('select cover_media_id from articles where id = $1::uuid', [params.id]).catch(() => []))[0]?.cover_media_id;
+  const html = stripCoverMedia(sanitize(rows[0].body_html), await mediaFamily(cover));
+  return NextResponse.json({ html, lang: rows[0].lang }, { headers: { 'cache-control': 'public, max-age=30' } });
 }

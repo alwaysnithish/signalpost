@@ -15,6 +15,7 @@ import { originOf } from '@/lib/site';
 import { trending } from '@/lib/articles';
 import TimeAgo from '@/components/TimeAgo';
 import LogoMark from '@/components/LogoMark';
+import { mediaFamily, bodyHasMedia } from '@/lib/mediaDedupe';
 import ReactionBar from '@/components/ReactionBar';
 import Track from '@/components/Track';
 import Comments from '@/components/Comments';
@@ -82,7 +83,7 @@ export default async function ArticlePage({ params }: Props) {
   const other = a.langs.find((l) => l !== a.lang);
   const text = a.body_html.replace(/<[^>]*>/g, ' ');
   // The first picture or video in a post becomes its cover automatically. If the body already shows it, a banner above would repeat it.
-  const coverInBody = !!a.cover_id && ((!!a.cover_url && a.body_html.includes(a.cover_url)) || a.body_html.includes(`/media/${a.cover_id}`));
+  const coverInBody = !!a.cover_id && bodyHasMedia(a.body_html, await mediaFamily(a.cover_id, a.cover_url));
   const hasBody = text.trim().length > 0 || /<(img|video|iframe|figure)\b/i.test(a.body_html); // a post can be just a video or a picture
   const minutes = Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / 200));
   const [fixes, related, views, wm, digest, siblings, hot] = await Promise.all([
@@ -121,34 +122,29 @@ export default async function ArticlePage({ params }: Props) {
   const tx = { fix: 'Corrections and updates', rel: 'Related stories', missing: 'The text of this story has not been written yet.', corr: 'Correction', upd: 'Update', photo: 'Photo', views: 'views', min: 'min read' };
 
   return (
-    <div className="article-wide space-y-4">
+    <div className="article-wide">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
       <ReadingProgress />
 
-      {/* 1. The story */}
+      {/* Top bar: back to the feed */}
+      <div className="post-topbar">
+        <Link href="/" aria-label="Back to the feed" className="post-back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg></Link>
+        <b>Post</b>
+        {a.category && <Link href={`/categories/${a.category}`} className="chip ml-auto">{a.category.replace(/-/g, ' ')}</Link>}
+      </div>
+
+      {/* 1. The post */}
       <article lang={a.lang} className="art-card">
         {a.status === 'withdrawn' && (
           <p role="status" className="mb-4 rounded-md bg-[var(--soft)] p-3 text-sm">This story has been withdrawn by the publisher.</p>
         )}
-        <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-[var(--mu)]">
-          <Link href="/" className="hover:text-[var(--tx)] hover:underline">Home</Link>
-          {a.category && <><span aria-hidden="true">›</span><Link href={`/categories/${a.category}`} className="hover:text-[var(--tx)] hover:underline">{a.category.replace(/-/g, ' ')}</Link></>}
-        </nav>
         <header className="flex items-center gap-3">
           <LogoMark size={48} className="shrink-0" />
           <div className="min-w-0 text-sm">
             <b className="block text-[15px]">{config.brand}</b>
-            <span className="block text-[var(--mu)]">
-              {a.published_at && <TimeAgo iso={a.published_at} full />}
-            </span>
-            <span className="block text-[13px] text-[var(--mu)]">{minutes} {tx.min} · {views.toLocaleString('en-IN')} {views === 1 ? 'view' : tx.views}</span>
+            <span className="block text-[var(--mu)]">{a.published_at && <TimeAgo iso={a.published_at} full />}</span>
           </div>
         </header>
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          {a.category && <Link href={`/categories/${a.category}`} className="chip">{a.category}</Link>}
-          <span className="text-[var(--mu)]">{formatPublicId(a.public_id)}</span>
-        </div>
 
         <h1 lang={a.lang} className="headline art-title">{a.title}</h1>
         {a.summary && <p lang={a.lang} className="art-dek">{a.summary}</p>}
@@ -187,8 +183,8 @@ export default async function ArticlePage({ params }: Props) {
         )}
 
         {digest && <p className="mt-6 text-sm text-[var(--mu)]">Featured in the <Link className="text-[var(--bl)] underline" href={`/daily-digest?d=${digest}`}>Daily Digest</Link></p>}
-        <div className="mt-6"><ReactionBar articleId={a.id} /></div>
-        <div className="mt-4"><ShareBar title={a.title} code={shortCode('A', a.public_id)} /></div>
+        <p className="post-stats"><b>{views.toLocaleString('en-IN')}</b> {views === 1 ? 'view' : tx.views} · {minutes} {tx.min} · <span>{formatPublicId(a.public_id)}</span></p>
+        <div className="post-actions"><ReactionBar articleId={a.id} /><ShareBar title={a.title} code={shortCode('A', a.public_id)} /></div>
       </article>
 
       {/* 2. Comments */}
@@ -196,7 +192,7 @@ export default async function ArticlePage({ params }: Props) {
 
       {/* 3. Related stories, after the comments */}
       {related.length > 0 && (
-        <section aria-labelledby="rel" className="space-y-3">
+        <section aria-labelledby="rel" className="related">
           <h2 id="rel" className="section-title">{tx.rel}</h2>
           <ul className="feed">
             {related.map((r) => <FeedCard key={r.lang + r.slug} a={r} />)}

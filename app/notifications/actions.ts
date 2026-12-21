@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 
-const KINDS = ['reply', 'digest', 'community', 'poll', 'system'];
+const KINDS = ['reply', 'digest', 'poll', 'system'];
 export async function markAllRead() {
   const u = await getUser();
   if (!u) redirect('/login');

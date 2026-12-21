@@ -12,6 +12,7 @@ type Tr = { title: string; slug: string; summary: string; seo: string; seoTitle:
 export type EditorInit = { cover_id?: string | null;id: string; category_id: number; format: string; translations: { lang: Lang; slug: string; title: string; summary: string | null; body_html: string; seo_description: string | null; tags?: string[] }[] };
 type Cat = { id: number; slug: string; name_en: string };
 type Mode = 'write' | 'html' | 'preview';
+import { parseEmbed, embedHtml, EMBED_PROVIDERS } from '@/lib/embeds';
 type Dlg = { kind: 'image' | 'video' | 'embed' | 'file' | 'link'; text?: string; url?: string };
 
 const FORMATS: [string, string][] = [['article', 'Article'], ['short', 'Short post'], ['image', 'Photo story'], ['video', 'Video'], ['digest', 'Digest'], ['live', 'Live'], ['cricket', 'Cricket'], ['locality', 'Local'], ['poll', 'Poll']];
@@ -19,7 +20,6 @@ const H = { 'content-type': 'application/json' };
 const MAP: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => MAP[c]);
 const blank = (): Tr => ({ title: '', slug: '', summary: '', seo: '', seoTitle: '', og: null, body: '', tags: '' });
-const youtubeId = (u: string) => u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/watch\?(?:[^#]*&)?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/)?.[1] ?? null;
 const figure = (align: string, inner: string, caption: string) => `<figure class="${align}">${inner}${caption ? `<figcaption>${esc(caption)}</figcaption>` : ''}</figure>`;
 
 function fromInit(i?: EditorInit) {
@@ -43,9 +43,9 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
   async function go() {
     setErr('');
     if (kind === 'embed') {
-      const u = url.trim(), id = youtubeId(u);
-      if (id) { onDone(figure(align, `<iframe src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(cap || 'Video')}" loading="lazy" allowfullscreen></iframe>`, cap)); return; }
-      setErr('Paste a YouTube link. For any other web address use the Link button, which can show a preview card.'); return;
+      const e = parseEmbed(url);
+      if (e) { onDone(embedHtml(e, cap, align)); return; }
+      setErr('That address is not on the supported list. Paste the link, or the embed code the site gives you. For any other web page use the Link button, which can show a preview card.'); return;
     }
     if (!file) { setErr('Choose a file first.'); return; }
     if (kind === 'image' && !alt.trim()) { setErr('Add alt text that describes the image.'); return; }
@@ -66,13 +66,16 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
   }
   const field = 'w-full rounded-md border border-[var(--line)] px-4 py-2';
   const accept = kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif,image/svg+xml,.svg' : kind === 'video' ? 'video/mp4,video/webm' : '.pdf,.doc,.docx,.xlsx,.pptx';
-  const title = { image: 'Insert image', video: 'Insert video', embed: 'Insert YouTube video', file: 'Attach a document', link: '' }[kind];
+  const title = { image: 'Insert image', video: 'Insert video', embed: 'Embed from a link or embed code', file: 'Attach a document', link: '' }[kind];
   return (
     <>
       <div role="dialog" aria-modal="true" aria-label={title} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-lg p-5 shadow-2xl">
         <h2 className="gh !p-0">{title}</h2>
         {kind === 'embed'
-          ? <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube link" className={field} />
+          ? <div className="space-y-2">
+              <textarea value={url} onChange={(e) => setUrl(e.target.value)} rows={3} placeholder={'Paste a link or embed code, e.g.\nhttps://vimeo.com/76979871\n<iframe src="https://…"></iframe>'} aria-label="Link or embed code" className={`${field} font-mono text-sm`} />
+              <p role="status" className="text-sm text-[var(--mu)]">{url.trim() ? (parseEmbed(url) ? <>Detected: <b className="text-[var(--tx)]">{parseEmbed(url)!.provider}</b></> : 'Not recognised yet.') : `Works with ${EMBED_PROVIDERS}.`}</p>
+            </div>
           : <input type="file" accept={accept} onChange={(e) => pick(e.target.files?.[0] ?? null)} aria-label="File" className="block w-full text-sm" />}
         {kind === 'image' && <input value={alt} onChange={(e) => setAlt(e.target.value)} maxLength={200} placeholder="Alt text (describe the image)" aria-label="Alt text" className={field} />}
         {kind === 'image' && raster && <button type="button" onClick={() => setTool('image')} className="rounded-md border border-[var(--line)] px-3 py-1.5 text-sm font-semibold hover:bg-[var(--sf)]">Edit image: crop, rotate, filters, resize</button>}
@@ -401,7 +404,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                 <div className="glass flex gap-1 rounded-full p-1">
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'image' })}>Image</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'video' })}>Video</button>
-                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'embed' })}>YouTube</button>
+                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'embed' })}>Embed</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'file' })}>File</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<table><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>')}>Table</button>
