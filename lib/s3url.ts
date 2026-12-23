@@ -17,3 +17,25 @@ const under = (u: string, base: string) => !!base && u.startsWith(base + '/uploa
 export function isS3Url(u: unknown): u is string {
   return typeof u === 'string' && (under(u, s3Base()) || s3LegacyBases().some((b) => under(u, b)));
 }
+
+// ---- Addresses that survive a change of CDN domain ------------------------------------------------------------------------
+// A file's identity is its key (uploads/<year>/<month>/<32 hex>.<ext>); the host in front of it can change (a new Cloudflare Worker, a custom
+// domain, Backblaze's own address). Anything that looks like one of our files on a known storage/CDN host is re-pointed at the current S3_PUBLIC_URL,
+// so older posts and media rows keep working after the domain changes.
+const KEY = /^\/(?:file\/[\w.-]+\/)?(uploads\/\d{4}\/\d{2}\/[0-9a-f]{32}\.(?:jpe?g|png|webp|gif|mp4|webm|svg|pdf|docx?|xlsx|pptx))$/i;
+const KNOWN_HOST = /(?:\.backblazeb2\.com|\.workers\.dev|\.pages\.dev|\.r2\.dev|\.r2\.cloudflarestorage\.com)$/i;
+const hostOf = (u: string) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
+export function normalizeS3Url<T extends string | null | undefined>(u: T): T | string {
+  if (!u || typeof u !== 'string' || !s3Base()) return u;
+  try {
+    const x = new URL(u);
+    if (x.protocol !== 'https:') return u;
+    const own = [s3Base(), ...s3LegacyBases()].map(hostOf);
+    const m = x.pathname.match(KEY);
+    if (m && (KNOWN_HOST.test(x.hostname) || own.includes(x.hostname.toLowerCase()))) return `${s3Base()}/${m[1]}`;
+  } catch { /* not a URL */ }
+  return u;
+}
+/** Re-point every src / href / poster in a post's HTML that is one of our files. */
+export const rewriteUploadUrls = (html: string) =>
+  s3Base() ? html.replace(/\b(src|href|poster)=(["'])(https:\/\/[^"']+)\2/gi, (_m, a, q, url) => `${a}=${q}${normalizeS3Url(url.replace(/&amp;/g, '&'))}${q}`) : html;

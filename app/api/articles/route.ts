@@ -1,3 +1,4 @@
+import { coverFromBody } from '@/lib/autoCover';
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { invalidateFeeds } from '@/lib/feedCache';
@@ -12,6 +13,7 @@ export async function POST(req: NextRequest) {
   if (!can(u.roles, 'article.draft')) return NextResponse.json({ error: 'Your role cannot write articles.' }, { status: 403 });
   const parsed = await parseArticleInput(await req.json().catch(() => null));
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const cover = parsed.cover_id ?? (await coverFromBody(parsed.translations.map((t) => t.body_html).join('\n')));
   try {
     const r = await q<{ article_id: string }>(
       `with a as (insert into articles(category_id, format, author_id, cover_media_id) values ($1, $2, $3, $4::uuid) returning id)
@@ -19,7 +21,7 @@ export async function POST(req: NextRequest) {
        select a.id, t->>'lang', t->>'slug', t->>'title', t->>'summary', t->>'body_html', t->>'seo', nullif(t->>'seo_title',''), nullif(t->>'og_id','')::uuid,
          coalesce((select array_agg(x) from jsonb_array_elements_text(t->'tags') x), '{}') from a, jsonb_array_elements($5::jsonb) t
        returning article_id`,
-      [parsed.category_id, parsed.format, u.id, parsed.cover_id, JSON.stringify(parsed.translations)]);
+      [parsed.category_id, parsed.format, u.id, cover, JSON.stringify(parsed.translations)]);
     await audit(u.id, 'article.create', r[0].article_id);
     invalidateFeeds();
     return NextResponse.json({ id: r[0].article_id }, { status: 201 });

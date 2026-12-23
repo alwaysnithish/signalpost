@@ -1,3 +1,4 @@
+import { notifyFreshPosts } from '@/lib/notify';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { q } from '@/lib/db';
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: 'The change was refused by the database rules.' }, { status: 403 });
   }
   await audit(u.id, `article.${b.action}`, params.id);
+  if (['publish', 'approve_publish', 'reinstate'].includes(String(b.action)) || c.rule.to === 'published') await notifyFreshPosts();
   revalidatePath('/'); revalidatePath('/te'); invalidateFeeds();
   return NextResponse.json({ ok: true, status: c.rule.to });
 }

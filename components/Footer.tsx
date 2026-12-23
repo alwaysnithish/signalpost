@@ -22,12 +22,11 @@ export default function Footer({ cats, social, isAdmin = false }: { cats: Cat[];
               <LogoMark size={40} />
               <Wordmark className="text-[26px]" />
             </Link>
-            <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-[var(--t2)]">Fast, checked news from Telangana and beyond, in English and Telugu.</p>
+            <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-[var(--t2)]">Posts, videos and live moments from Telangana and beyond.</p>
             <div className="mt-4 flex flex-wrap gap-2" aria-label="Follow us">
               {profiles.map((s) => (
                 <a key={s.key} href={social[s.key]} target="_blank" rel="noopener noreferrer me" aria-label={`${config.brand} on ${s.label}`} title={s.label} className="social-btn"><SocialIcon k={s.key} /></a>
               ))}
-              <a href="/feed.xml" aria-label="RSS feed" title="RSS feed" className="social-btn"><SocialIcon k="rss" /></a>
             </div>
             {isAdmin && profiles.length === 0 && <p className="mt-3 text-sm"><Link href="/admin/social" className="font-semibold underline underline-offset-4">Add your social links</Link> <span className="text-[var(--mu)]">(only admins see this)</span></p>}
           </div>
@@ -44,12 +43,10 @@ export default function Footer({ cats, social, isAdmin = false }: { cats: Cat[];
             <Link href="/contact" className={a}>Contact</Link>
             <Link href="/support" className={a}>Help and requests</Link>
           </nav>
-          <nav aria-label="Legal and feeds" className={col}>
-            <h2 className={h}>More</h2>
+          <nav aria-label="Legal" className={col}>
+            <h2 className={h}>Legal</h2>
             <Link href="/privacy" className={a}>Privacy</Link>
             <Link href="/terms" className={a}>Terms</Link>
-            <a href="/feed.xml" className={a}>RSS (English)</a>
-            <a href="/te/feed.xml" className={a} lang="te">RSS (తెలుగు)</a>
           </nav>
         </div>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5 text-sm text-[var(--mu)]">

@@ -25,17 +25,31 @@ try {
     console.log('database size:', (await c.query('select pg_size_pretty(pg_database_size(current_database())) as s')).rows[0].s);
     console.table((await c.query('select relname, pg_size_pretty(pg_total_relation_size(relid)) as size from pg_catalog.pg_statio_user_tables order by pg_total_relation_size(relid) desc limit 10')).rows);
   } else if (cmd === 'orphans') {
-    const dir = process.env.MEDIA_DIR ?? 'storage/media';
-    const r = await c.query("select m.id, m.storage_key, m.bytes from media_assets m where m.created_at < now() - interval '7 days' and not exists (select 1 from article_translations t where t.body_html like '%' || m.id::text || '%' or coalesce(t.summary, '') like '%' || m.id::text || '%') order by m.created_at limit 500");
+    const r = await c.query("select m.id, m.storage_key, m.bytes from media_assets m where m.created_at < now() - interval '7 days' and not exists (select 1 from article_translations t where t.body_html like '%' || m.id::text || '%' or t.body_html like '%' || m.storage_key || '%' or coalesce(t.summary, '') like '%' || m.id::text || '%') and not exists (select 1 from articles a where a.cover_media_id = m.id) order by m.created_at limit 500");
     console.log('unused media older than 7 days:', r.rowCount, 'bytes:', r.rows.reduce((a, x) => a + Number(x.bytes), 0));
     if (process.argv[3] === '--delete') {
+      const { S3Client, DeleteObjectCommand } = await import('@aws-sdk/client-s3');
+      const s3 = new S3Client({ region: process.env.S3_REGION, endpoint: process.env.S3_ENDPOINT, forcePathStyle: true, credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY } });
       for (const row of r.rows) {
-        const vs = await c.query('select storage_key from media_variants where media_id = $1', [row.id]);
-        for (const v of [{ storage_key: row.storage_key }, ...vs.rows]) await fs.promises.rm(dir + '/' + v.storage_key, { force: true });
+        if (/^uploads\\//.test(row.storage_key)) await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET_NAME, Key: row.storage_key })).catch((e) => console.warn('bucket delete failed', row.storage_key, e.name));
         await c.query('delete from media_assets where id = $1', [row.id]);
       }
       console.log('deleted', r.rowCount);
     } else console.log('Review the list, then run: node scripts/db.mjs orphans --delete');
+  } else if (cmd === 'media-fix') {
+    // After changing the CDN address (S3_PUBLIC_URL): point every media row and every post at the current address. Safe to run repeatedly.
+    const base = (process.env.S3_PUBLIC_URL ?? '').trim().replace(/\/+$/, '');
+    if (!base) { console.error('Set S3_PUBLIC_URL first.'); process.exit(1); }
+    const KEY = /https:\/\/[a-z0-9.-]+(?::\d+)?\/(?:file\/[\w.-]+\/)?(uploads\/\d{4}\/\d{2}\/[0-9a-f]{32}\.(?:jpe?g|png|webp|gif|mp4|webm|svg|pdf|docx?|xlsx|pptx))/gi;
+    const own = new URL(base).hostname;
+    const fix = (t) => (t ?? '').replace(KEY, (m, key) => { const h = new URL(m).hostname.toLowerCase(); return /(\.backblazeb2\.com|\.workers\.dev|\.pages\.dev|\.r2\.dev|\.r2\.cloudflarestorage\.com)$/.test(h) || h === own ? `${base}/${key}` : m; });
+    const m1 = await c.query("update media_assets set public_url = $1 || '/' || storage_key where storage_key like 'uploads/%' and public_url is distinct from $1 || '/' || storage_key", [base]);
+    let n = 0;
+    for (const row of (await c.query('select article_id, lang, body_html, summary from article_translations')).rows) {
+      const b = fix(row.body_html), sm = fix(row.summary);
+      if (b !== row.body_html || sm !== row.summary) { await c.query('update article_translations set body_html = $3, summary = $4 where article_id = $1 and lang = $2', [row.article_id, row.lang, b, sm]); n++; }
+    }
+    console.log('media rows re-pointed:', m1.rowCount, 'posts rewritten:', n);
   } else if (cmd === 'grant') {
     const [email, role] = [process.argv[3]?.toLowerCase(), process.argv[4]];
     const u = await c.query('select id from users where email=$1', [email]);
@@ -52,5 +66,5 @@ try {
     await c.query("delete from ai_usage where created_at < now() - interval '90 days'");
     console.log('IPs wiped:', e1.rowCount, 'old events deleted:', e2.rowCount, 'old clicks deleted:', k.rowCount);
     console.log('deleted sessions:', a.rowCount, 'tokens:', b.rowCount, 'rate limits:', r.rowCount);
-  } else console.log('usage: node scripts/db.mjs migrate|seed|size|grant <email> <role>|cleanup|orphans [--delete]');
+  } else console.log('usage: node scripts/db.mjs migrate|seed|size|grant <email> <role>|cleanup|orphans [--delete]|media-fix');
 } finally { await c.end(); }

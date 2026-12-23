@@ -7,7 +7,6 @@ import { firstMedia } from '@/lib/cover';
 import { coverIdFor } from '@/lib/mediaRef';
 import { shortCode } from '@/lib/shortcode';
 import VideoGuard from '@/components/VideoGuard';
-import ReaderTools from '@/components/ReaderTools';
 import { q } from '@/lib/db';
 import { sanitize } from '@/lib/sanitize';
 import { articlePath, config, formatPublicId, type Lang } from '@/lib/config';
@@ -15,11 +14,11 @@ import { originOf } from '@/lib/site';
 import { trending } from '@/lib/articles';
 import TimeAgo from '@/components/TimeAgo';
 import LogoMark from '@/components/LogoMark';
+import PollMount from '@/components/PollMount';
 import { mediaFamily, bodyHasMedia } from '@/lib/mediaDedupe';
-import ReactionBar from '@/components/ReactionBar';
+import ActionRow from '@/components/ActionRow';
 import Track from '@/components/Track';
 import Comments from '@/components/Comments';
-import ShareBar from '@/components/ShareBar';
 import ReadingProgress from '@/components/ReadingProgress';
 import FeedCard from '@/components/FeedCard';
 
@@ -149,7 +148,6 @@ export default async function ArticlePage({ params }: Props) {
         <h1 lang={a.lang} className="headline art-title">{a.title}</h1>
         {a.summary && <p lang={a.lang} className="art-dek">{a.summary}</p>}
 
-        <ReaderTools lang={a.lang} title={a.title} />
 
         {a.cover_id && !coverInBody && (
           <figure className="mt-6">
@@ -158,7 +156,7 @@ export default async function ArticlePage({ params }: Props) {
         )}
 
         {hasBody
-          ? <><div lang={a.lang} className="article mt-6 text-[var(--t2)]" dangerouslySetInnerHTML={{ __html: sanitize(a.body_html) }} /><VideoGuard /></>
+          ? <><div lang={a.lang} className="article mt-6 text-[var(--t2)]" dangerouslySetInnerHTML={{ __html: sanitize(a.body_html) }} /><VideoGuard /><PollMount /></>
           : <p className="mt-6 rounded-md bg-[var(--soft)] p-4">{tx.missing}</p>}
 
         {fixes.length > 0 && (
@@ -184,7 +182,7 @@ export default async function ArticlePage({ params }: Props) {
 
         {digest && <p className="mt-6 text-sm text-[var(--mu)]">Featured in the <Link className="text-[var(--bl)] underline" href={`/daily-digest?d=${digest}`}>Daily Digest</Link></p>}
         <p className="post-stats"><b>{views.toLocaleString('en-IN')}</b> {views === 1 ? 'view' : tx.views} · {minutes} {tx.min} · <span>{formatPublicId(a.public_id)}</span></p>
-        <div className="post-actions"><ReactionBar articleId={a.id} /><ShareBar title={a.title} code={shortCode('A', a.public_id)} /></div>
+        <div className="post-actions"><ActionRow articleId={a.id} title={a.title} href={articlePath(a.lang, a.slug)} code={shortCode('A', a.public_id)} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} /></div>
       </article>
 
       {/* 2. Comments */}

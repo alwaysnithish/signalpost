@@ -1,3 +1,4 @@
+import { brandText } from '@/lib/brand';
 import { NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { getUser } from '@/lib/auth';
@@ -9,5 +10,5 @@ export async function GET() {
   const u = await getUser();
   if (!u) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const s = await q<{ key: string; value: unknown }>("select key, value from settings where key in ('watermark_enabled','watermark_text')").catch(() => []);
-  return NextResponse.json({ s3: s3Configured(), watermark: { enabled: s.find((x) => x.key === 'watermark_enabled')?.value !== false, text: String(s.find((x) => x.key === 'watermark_text')?.value ?? 'RawSignal') } });
+  return NextResponse.json({ s3: s3Configured(), watermark: { enabled: s.find((x) => x.key === 'watermark_enabled')?.value !== false, text: brandText(s.find((x) => x.key === 'watermark_text')?.value) } });
 }

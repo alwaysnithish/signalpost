@@ -19,7 +19,6 @@ const FM: [string, string][] = [
   ['live', 'Live'],
   ['cricket', 'Cricket'],
   ['locality', 'Local'],
-  ['poll', 'Polls'],
 ];
 
 export default async function Home({
@@ -58,7 +57,7 @@ export default async function Home({
     ).catch(() => null) as Promise<FeedItem[] | null>,
 
     q<LiveEv>(
-      "select slug, title, sport, score from live_events where status = 'live' order by created_at desc limit 3",
+      "select e.slug, e.title, e.sport, e.score, (select body from live_updates u where u.event_id = e.id order by u.id desc limit 1) as last_body from live_events e where e.status = 'live' order by e.created_at desc limit 3",
     ).catch(() => [] as LiveEv[]),
 
     q<{ d: string; n: number }>(

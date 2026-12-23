@@ -3,7 +3,7 @@
 //   Step 1  POST /api/upload/presign   -> a 5-minute presigned PUT URL for the storage bucket
 //   Step 2  PUT the file straight to the bucket (with progress; it never touches this app's server)
 //   Step 3  POST /api/upload/complete  -> the server checks the stored file and saves its public URL in the database
-// Anything direct upload does not cover (SVG, documents, or storage not set up yet) falls back to the older server upload.
+// Anything direct upload does not cover (SVG, documents) goes through the server, which writes it to the same bucket. Nothing is stored on this server's disk or in the database.
 export type UploadResult = { ok: true; id: string; url: string; poster_id?: string | null; bytes?: number } | { ok: false; error: string };
 export type UploadOpts = { alt?: string; filename?: string; posterId?: string; duration?: number; onProgress?: (percent: number) => void };
 
@@ -87,7 +87,10 @@ export async function uploadMedia(file: File, o: UploadOpts = {}): Promise<Uploa
     if (put.status < 200 || put.status >= 300) return { ok: false, error: put.status === 403 ? 'The storage service refused the upload (the link may have expired). Try again.' : `Upload failed (${put.status}).` };
   } catch { return { ok: false, error: 'The upload was blocked. Check your connection, or that the storage bucket allows uploads from this site.' }; }
   o.onProgress?.(100);
-  const done = await fetch('/api/upload/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: p.key, alt: o.alt, filename: o.filename ?? file.name, poster_id: o.posterId, duration: secs }) });
+  const finish = () => fetch('/api/upload/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: p.key, alt: o.alt, filename: o.filename ?? file.name, poster_id: o.posterId, duration: secs }) });
+  let done = await finish();
+  // A just-written file can take a moment to be visible: ask again before giving up.
+  for (let i = 0; i < 3 && done.status === 409; i++) { await new Promise((r) => setTimeout(r, 900 * (i + 1))); done = await finish(); }
   const j = await done.json().catch(() => ({}));
   return done.ok ? { ok: true, id: j.id, url: j.publicUrl ?? j.url, poster_id: j.poster_id, bytes: j.bytes } : { ok: false, error: j.error ?? 'The file could not be saved.' };
 }

@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, { params }: { params: { code: string
     if (d.kind === 'P') {
       const r = (await q<{ id: string }>('select public_id::text as id from polls where public_id = $1::bigint', [d.id]).catch(() => []))[0];
       if (!r) return new NextResponse('Not found', { status: 404 });
-      track(params.code); return go(`/polls/${r.id}`);
+      track(params.code); return go('/');
     }
     const r = (await q<{ slug: string }>('select slug from live_events where public_id = $1::bigint', [d.id]).catch(() => []))[0];
     if (!r) return new NextResponse('Not found', { status: 404 });

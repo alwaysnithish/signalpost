@@ -1,16 +1,15 @@
 import Link from 'next/link';
 import { q } from '@/lib/db';
 import { articlePath, type Lang } from '@/lib/config';
-import QuickPoll from './QuickPoll';
 
-type Live = { slug: string; title: string; score: Record<string, { name: string; score: string } | undefined> };
+type Live = { slug: string; title: string; last_body?: string | null; score: Record<string, { name: string; score: string } | undefined> };
 type Rise = { title: string; slug: string; lang: Lang };
 const STORY = `join lateral (select title, slug, lang from article_translations x where x.article_id = a.id and x.status = 'published' order by (x.lang = 'en') desc limit 1) t on true`;
 
 // The approved artifact's right column, filled with real data: live scoreboard, rising signals, quick poll, topics.
 export default async function RightPanel({ cats }: { userId?: string | null; cats: { slug: string; name_en: string; name_te: string }[] }) {
   const [live, rising] = await Promise.all([
-    q<Live>("select slug, title, score from live_events where status = 'live' order by created_at desc limit 1").catch(() => []),
+    q<Live>("select e.slug, e.title, e.score, (select body from live_updates u where u.event_id = e.id order by u.id desc limit 1) as last_body from live_events e where e.status = 'live' order by e.created_at desc limit 1").catch(() => []),
     q<Rise>(`select t.title, t.slug, t.lang from analytics_events e join articles a on a.id = e.article_id ${STORY}
              where e.kind = 'view' and e.at > now() - interval '24 hours' and a.status in ('published','corrected')
              group by t.title, t.slug, t.lang order by count(*) desc limit 4`).catch(() => []),
@@ -20,10 +19,12 @@ export default async function RightPanel({ cats }: { userId?: string | null; cat
   return (
     <>
       {live[0] && (
-        <section className="panel" aria-labelledby="sb"><h2 id="sb" className="gh">Scoreboard</h2>
+        <section className="panel" aria-labelledby="sb"><h2 id="sb" className="gh">Live now</h2>
           <Link href={`/live/${live[0].slug}`} className="block px-2 pb-1">
             <p className="mb-1 text-sm"><span className="pulse" aria-hidden="true" /> <b>{live[0].title}</b></p>
-            {teams.map((t) => <div key={t.name} className="flex justify-between py-0.5"><b>{t.name}</b><b>{t.score}</b></div>)}
+            {live[0].last_body && <p className="line-clamp-3 text-sm text-[var(--t2)]">{live[0].last_body}</p>}
+            {!live[0].last_body && teams.map((t) => <div key={t.name} className="flex justify-between py-0.5"><b>{t.name}</b><b>{t.score}</b></div>)}
+            <p className="mt-1 text-xs font-semibold text-[var(--bl)]">Follow live ›</p>
           </Link>
         </section>
       )}
@@ -37,7 +38,6 @@ export default async function RightPanel({ cats }: { userId?: string | null; cat
           ))}
         </section>
       )}
-      <QuickPoll />
       <section className="panel" aria-labelledby="tp"><h2 id="tp" className="gh">Topics</h2>
         {cats.map((c) => <Link key={c.slug} href={`/categories/${c.slug}`} className="rl text-sm"><span className="font-semibold">{c.name_en}</span></Link>)}
       </section>

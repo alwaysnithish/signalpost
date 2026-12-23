@@ -13,7 +13,7 @@ export type EditorInit = { cover_id?: string | null;id: string; category_id: num
 type Cat = { id: number; slug: string; name_en: string };
 type Mode = 'write' | 'html' | 'preview';
 import { parseEmbed, embedHtml, EMBED_PROVIDERS } from '@/lib/embeds';
-type Dlg = { kind: 'image' | 'video' | 'embed' | 'file' | 'link'; text?: string; url?: string };
+type Dlg = { kind: 'image' | 'video' | 'embed' | 'file' | 'link' | 'poll'; text?: string; url?: string };
 
 const FORMATS: [string, string][] = [['article', 'Article'], ['short', 'Short post'], ['image', 'Photo story'], ['video', 'Video'], ['digest', 'Digest'], ['live', 'Live'], ['cricket', 'Cricket'], ['locality', 'Local'], ['poll', 'Poll']];
 const H = { 'content-type': 'application/json' };
@@ -66,7 +66,7 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
   }
   const field = 'w-full rounded-md border border-[var(--line)] px-4 py-2';
   const accept = kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif,image/svg+xml,.svg' : kind === 'video' ? 'video/mp4,video/webm' : '.pdf,.doc,.docx,.xlsx,.pptx';
-  const title = { image: 'Insert image', video: 'Insert video', embed: 'Embed from a link or embed code', file: 'Attach a document', link: '' }[kind];
+  const title = { image: 'Insert image', video: 'Insert video', embed: 'Embed from a link or embed code', file: 'Attach a document', link: '', poll: 'Add a poll' }[kind];
   return (
     <>
       <div role="dialog" aria-modal="true" aria-label={title} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-lg p-5 shadow-2xl">
@@ -102,6 +102,49 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
 }
 
 // Direct link insertion: any web address, with the text the reader sees, optionally as a preview card.
+function PollDialog({ onDone, onCancel }: { onDone: (html: string) => void; onCancel: () => void }) {
+  const [question, setQuestion] = useState('');
+  const [opts, setOpts] = useState(['', '']);
+  const [days, setDays] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const set = (i: number, v: string) => setOpts((o) => o.map((x, j) => (j === i ? v : x)));
+  async function go() {
+    setBusy(true); setErr('');
+    const r = await fetch('/api/polls/create', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, options: opts, days }) });
+    const j = await r.json().catch(() => ({}));
+    setBusy(false);
+    if (!r.ok) { setErr(j.error ?? 'Could not create the poll.'); return; }
+    onDone(`<figure class="poll" data-poll-id="${j.id}"><figcaption>${esc(j.question)}</figcaption></figure><p><br></p>`);
+  }
+  const field = 'w-full rounded-md border border-[var(--line)] bg-transparent px-3 py-2';
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Add a poll" className="fixed inset-0 z-50 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="glass max-h-[92dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl p-5 sm:rounded-2xl">
+        <h2 className="text-lg font-bold">Add a poll</h2>
+        <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} placeholder="Ask your question" aria-label="Question" className={field} autoFocus />
+        {opts.map((o, i) => (
+          <div key={i} className="flex gap-2">
+            <input value={o} onChange={(e) => set(i, e.target.value)} maxLength={100} placeholder={`Option ${i + 1}`} aria-label={`Option ${i + 1}`} className={field} />
+            {opts.length > 2 && <button type="button" aria-label={`Remove option ${i + 1}`} className="rounded-md border border-[var(--line)] px-3" onClick={() => setOpts((x) => x.filter((_, j) => j !== i))}>✕</button>}
+          </div>
+        ))}
+        {opts.length < 6 && <button type="button" className="text-sm font-semibold text-[var(--bl)]" onClick={() => setOpts((o) => [...o, ''])}>+ Add option</button>}
+        <label className="block text-sm font-semibold">Voting closes
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={`${field} mt-1`}>
+            <option value={0}>Never</option><option value={1}>After 1 day</option><option value={3}>After 3 days</option><option value={7}>After 7 days</option><option value={30}>After 30 days</option>
+          </select>
+        </label>
+        {err && <p role="alert" className="text-sm text-[var(--er)]">{err}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-md px-4 py-2 font-semibold hover:bg-[var(--sf)]" onClick={onCancel}>Cancel</button>
+          <button type="button" disabled={busy} className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)] disabled:opacity-60" onClick={go}>{busy ? 'Adding…' : 'Add poll'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LinkDialog({ initialText, initialUrl, onDone, onCancel }: { initialText: string; initialUrl: string; onDone: (html: string) => void; onCancel: () => void }) {
   const [url, setUrl] = useState(initialUrl), [text, setText] = useState(initialText), [card, setCard] = useState(false), [tab, setTab] = useState(true);
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
@@ -250,12 +293,24 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
     const sel = savedRange.current?.toString() ?? '';
     if (sel) insertHtml(`<a href="${esc(t)}" target="_blank" rel="noopener noreferrer nofollow">${esc(sel)}</a>`); else setDlg({ kind: 'link', url: t, text: '' });
   };
+  // Every inserted picture, video, embed, poll or file has a small X in its top-right corner. Tapping it removes the block.
+  const onBodyClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const f = (e.target as HTMLElement).closest('figure');
+    if (!f || !body.current?.contains(f)) return;
+    const r = f.getBoundingClientRect();
+    if (e.clientX >= r.right - 46 && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.top + 46) {
+      e.preventDefault();
+      f.remove();
+      commitBody();
+    }
+  };
   const insertHtml = (html: string) => {
     const el = body.current;
     if (!el) return;
     el.focus();
     const sel = window.getSelection();
     if (savedRange.current && sel) { sel.removeAllRanges(); sel.addRange(savedRange.current); }
+    else if (sel) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
     document.execCommand('insertHTML', false, html);
     commitBody(); setDlg(null); setPlus(null);
   };
@@ -384,9 +439,18 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
         {mode === 'write' && (
           <div ref={wrap} className="relative">
             {(!cur.body || cur.body === '<br>') && <p className="mb-2 text-sm text-[var(--mu)]">Start writing. Select text for formatting, or press + on an empty line to add an image, video, embed, table or divider.</p>}
+            <div role="toolbar" aria-label="Insert" className="ed-insert" onMouseDown={(e) => e.preventDefault()}>
+              {([['image', 'Image'], ['video', 'Video'], ['embed', 'Embed'], ['poll', 'Poll'], ['file', 'File']] as const).map(([k, l]) => (
+                <button key={k} type="button" className="ed-ins" onClick={() => setDlg({ kind: k })}>{l}</button>
+              ))}
+              <button type="button" className="ed-ins" onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
+              <button type="button" className="ed-ins" onClick={() => insertHtml('<table><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>')}>Table</button>
+              <button type="button" className="ed-ins" onClick={() => insertHtml('<hr>')}>Divider</button>
+              <button type="button" className="ed-ins" onClick={() => { body.current?.focus(); document.execCommand('insertUnorderedList'); commitBody(); }}>List</button>
+            </div>
             <div ref={body} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={`Story text (${lang})`} lang={lang}
-              onInput={onBodyInput} onBlur={onBodyInput} onPaste={onPaste} onKeyDown={onKey}
-              className="article min-h-[360px] text-[1.2rem] leading-[1.8] outline-none" />
+              onInput={onBodyInput} onBlur={onBodyInput} onPaste={onPaste} onKeyDown={onKey} onClick={onBodyClick}
+              className="article ed-surface min-h-[360px] text-[1.05rem] leading-[1.75] outline-none" />
             {tb && (
               <div role="toolbar" aria-label="Formatting" className="glass absolute z-20 flex -translate-x-1/2 gap-0.5 rounded-full p-1 shadow-xl" style={{ left: tb.x, top: tb.y }}
                 onMouseDown={(e) => e.preventDefault()}>
@@ -405,6 +469,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'image' })}>Image</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'video' })}>Video</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'embed' })}>Embed</button>
+                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'poll' })}>Poll</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'file' })}>File</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<table><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>')}>Table</button>
@@ -463,7 +528,8 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
 
       {pickImg && <ImageEditor file={pickImg.file} ratio={pickImg.target === 'og' ? 'Social 1.91:1' : '4:3'} onCancel={() => setPickImg(null)} onDone={afterEdit} />}
       {dlg && dlg.kind === 'link' && <LinkDialog initialText={dlg.text ?? ''} initialUrl={dlg.url ?? ''} onDone={insertHtml} onCancel={() => setDlg(null)} />}
-      {dlg && dlg.kind !== 'link' && <MediaDialog kind={dlg.kind} onDone={insertHtml} onCancel={() => setDlg(null)} />}
+      {dlg && dlg.kind === 'poll' && <PollDialog onDone={insertHtml} onCancel={() => setDlg(null)} />}
+      {dlg && dlg.kind !== 'link' && dlg.kind !== 'poll' && <MediaDialog kind={dlg.kind} onDone={insertHtml} onCancel={() => setDlg(null)} />}
 
       {revs && (
         <section className="glass mx-auto max-w-[760px] space-y-2 rounded-lg p-5" aria-label="History">

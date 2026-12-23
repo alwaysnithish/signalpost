@@ -1,3 +1,4 @@
+import { coverFromBody } from '@/lib/autoCover';
 import { NextRequest, NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { invalidateFeeds } from '@/lib/feedCache';
@@ -31,7 +32,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     await q('insert into article_revisions(article_id, snapshot, created_by) values ($1::uuid, $2::jsonb, $3::uuid)', [params.id, JSON.stringify(snap), u.id]);
   }
 
-    await q('update articles set category_id = $2, format = $3, cover_media_id = $4::uuid, updated_at = now() where id = $1::uuid', [params.id, parsed.category_id, parsed.format, parsed.cover_id]);
+    const cover = parsed.cover_id ?? (await coverFromBody(parsed.translations.map((t) => t.body_html).join('\n')));
+    await q('update articles set category_id = $2, format = $3, cover_media_id = $4::uuid, updated_at = now() where id = $1::uuid', [params.id, parsed.category_id, parsed.format, cover]);
   try {
     for (const t of parsed.translations) {
       await q(`insert into article_translations(article_id, lang, slug, title, summary, body_html, seo_description, seo_title, og_media_id, status, tags)

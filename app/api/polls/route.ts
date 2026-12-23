@@ -3,14 +3,16 @@ import { q } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 import { allow } from '@/lib/ratelimit';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const u = await getUser();
+  const one = req.nextUrl.searchParams.get('id');
+  if (one && !/^[0-9a-f-]{36}$/.test(one)) return NextResponse.json({ error: 'Invalid id.' }, { status: 400 });
   const polls = await q(
     `select p.id, p.public_id::int as public_id, p.question, p.closes_at, (p.closes_at is not null and p.closes_at <= now()) as closed,
        coalesce(json_agg(json_build_object('id', o.id, 'label', o.label, 'votes', (select count(*) from poll_votes v where v.option_id = o.id)::int) order by o.position) filter (where o.id is not null), '[]'::json) as options,
        (select option_id from poll_votes v where v.poll_id = p.id and v.user_id = $1::uuid) as mine
      from polls p left join poll_options o on o.poll_id = p.id
-     where p.active group by p.id order by p.created_at desc limit 50`, [u?.id ?? null]);
+     where p.active and ($2::uuid is null or p.id = $2::uuid) group by p.id order by p.created_at desc limit 50`, [u?.id ?? null, one]);
   return NextResponse.json({ polls, signedIn: !!u });
 }
 

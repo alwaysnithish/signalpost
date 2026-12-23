@@ -7,7 +7,7 @@ import { markAllRead, savePrefs } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Notifications' };
-const KINDS: [string, string][] = [['reply', 'Replies to my comments'], ['digest', 'Daily digest ready'], ['poll', 'Poll results'], ['system', 'Account and safety notices']];
+const KINDS: [string, string][] = [['post', 'New posts'], ['live', 'Live events starting'], ['reply', 'Replies to my comments'], ['digest', 'Daily digest ready'], ['system', 'Account and safety notices']];
 
 export default async function Page() {
   const u = await getUser();
@@ -41,7 +41,7 @@ export default async function Page() {
           <label key={k} className="flex items-center gap-3"><input type="checkbox" name="kind" value={k} defaultChecked={p.kinds.includes(k)} className="h-4 w-4" />{label}</label>
         ))}
         <label className="block text-sm font-semibold">Most notifications per day<input name="limit" type="number" min={0} max={100} defaultValue={p.daily_limit} className="mt-1 w-32 rounded-md border border-[var(--line)] px-3 py-1.5" /></label>
-        <p className="text-sm text-[var(--muted)]">Notifications appear here only. There are no email or push alerts.</p>
+        <p className="text-sm text-[var(--muted)]">Alerts appear here and on the bell badge. They are not sent by email.</p>
         <button className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)]">Save preferences</button>
       </form>
     </div>

@@ -26,15 +26,15 @@ export async function GET(req: NextRequest) {
       const check = async () => {
         if (closed) return;
         try {
-          const rows = await q<{ id: string; body: string; created_at: string }>(
-            'select id::text, body, created_at from live_updates where event_id = $1::uuid and id > $2::bigint order by id limit 100', [id, last]);
-          const ev = (await q<{ status: string; score: unknown }>('select status, score from live_events where id = $1::uuid', [id]))[0];
+          const rows = await q<{ id: string; body: string; kind: string; pinned: boolean; image: string | null; created_at: string }>(
+            `select u.id::text, u.body, u.kind, u.pinned, case when u.media_id is not null then '/media/' || u.media_id || '?w=1200' end as image, u.created_at from live_updates u where u.event_id = $1::uuid and u.id > $2::bigint order by u.id limit 100`, [id, last]);
+          const ev = (await q<{ status: string; score: unknown; n: number; pin: string | null }>(`select e.status, e.score, (select count(*)::int from live_updates x where x.event_id = e.id) as n, (select x.id::text from live_updates x where x.event_id = e.id and x.pinned limit 1) as pin from live_events e where e.id = $1::uuid`, [id]))[0];
           if (!ev) { send('error', { message: 'not found' }); close(); return; }
           if (rows.length) {
             last = Number(rows[rows.length - 1].id);
             send('updates', rows.map((r) => ({ ...r, id: Number(r.id) })));
           }
-          send('state', { status: ev.status, score: ev.score });
+          send('state', { status: ev.status, score: ev.score, n: ev.n, pin: ev.pin });
           if (ev.status === 'ended') close();
         } catch { /* transient database error: try again on the next tick */ }
       };

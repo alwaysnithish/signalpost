@@ -1,104 +1,110 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import TimeAgo from './TimeAgo';
+import PostMedia from './PostMedia';
 
-type U = { id: number; body: string; created_at: string };
 type Team = { name: string; score: string; overs?: string };
 type Score = { a?: Team; b?: Team; note?: string; batting?: string };
+export type Upd = { id: number; body: string; kind: string; pinned: boolean; image: string | null; created_at: string };
 
-// Picks out cricket moments so the timeline reads at a glance.
-function moment(body: string): { tag: string; tone: string } | null {
-  if (/\b(wicket|bowled|lbw|caught|run[ -]?out|stumped|out!)\b/i.test(body)) return { tag: 'W', tone: 'bg-[var(--er)] text-white' };
-  if (/\b(six|sixer)\b|\b6!/i.test(body)) return { tag: '6', tone: 'bg-[var(--ok)] text-[var(--bg)]' };
-  if (/\b(four|boundary)\b|\b4!/i.test(body)) return { tag: '4', tone: 'bg-[var(--bl)] text-[var(--bg)]' };
-  if (/\b(fifty|half[- ]century|century|hundred)\b/i.test(body)) return { tag: '★', tone: 'bg-[var(--wr)] text-white' };
-  return null;
-}
+const CLOCK = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+const DAY = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const span = (ms: number) => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
 
-export default function LiveFeed({ eventId, initial, status, score }: { eventId: string; initial: U[]; status: string; score: Score }) {
-  const [items, setItems] = useState<U[]>(initial);
-  const [fresh, setFresh] = useState<Set<number>>(new Set());
-  const [sc, setSc] = useState<Score>(score ?? {});
-  const [st, setSt] = useState(status);
-  const [mode, setMode] = useState<'push' | 'poll'>('push');
-  const seen = useRef(new Set(initial.map((i) => i.id)));
-  const last = useRef(Math.max(0, ...initial.map((i) => i.id)));
+// The whole event page: header, optional scoreboard, pinned moment and the timeline. New updates arrive by themselves.
+export default function LiveFeed({ eventId, title, topic, summary, startedAt, endedAt, initial, status: s0, score: sc0 }: {
+  eventId: string; title: string; topic: string; summary: string | null; startedAt: string | null; endedAt: string | null; initial: Upd[]; status: string; score: Score;
+}) {
+  const [ups, setUps] = useState<Upd[]>(initial);
+  const [status, setStatus] = useState(s0);
+  const [score, setScore] = useState<Score>(sc0);
+  const [ended, setEnded] = useState(endedAt);
+  const [now, setNow] = useState(() => Date.now());
+  const last = useRef(initial.reduce((m, u) => Math.max(m, u.id), 0));
+
+  const refetch = useCallback(() => fetch(`/api/live?event=${eventId}&full=1`, { cache: 'no-store' }).then((r) => r.json()).then((j) => {
+    if (j.updates) { setUps(j.updates); last.current = (j.updates as Upd[]).reduce((m, u) => Math.max(m, u.id), 0); }
+    if (j.status) setStatus(j.status);
+  }).catch(() => {}), [eventId]);
 
   useEffect(() => {
-    let alive = true, es: EventSource | null = null, timer: ReturnType<typeof setTimeout> | undefined;
-    const add = (list: U[]) => {
-      const f = list.filter((x) => !seen.current.has(x.id));
-      if (!f.length) return;
-      f.forEach((x) => { seen.current.add(x.id); last.current = Math.max(last.current, x.id); });
-      setItems((p) => [...f.slice().reverse(), ...p].slice(0, 300));
-      setFresh((p) => new Set([...p, ...f.map((x) => x.id)]));
-      setTimeout(() => setFresh((p) => { const n = new Set(p); f.forEach((x) => n.delete(x.id)); return n; }), 6000);
+    if (status === 'ended') return;
+    let es: EventSource | null = null, poll: ReturnType<typeof setInterval> | undefined;
+    const take = (list: Upd[]) => setUps((cur) => {
+      const have = new Set(cur.map((u) => u.id));
+      const fresh = list.filter((u) => !have.has(u.id));
+      if (fresh.length) last.current = Math.max(last.current, ...fresh.map((u) => u.id));
+      return fresh.length ? [...fresh.reverse(), ...cur].slice(0, 150) : cur;
+    });
+    const state = (j: { status: string; score: Score; n: number; pin: string | null }) => {
+      setStatus(j.status); if (j.score) setScore(j.score);
+      if (j.status === 'ended') setEnded(new Date().toISOString());
+      setUps((cur) => {
+        const pinned = cur.find((u) => u.pinned)?.id ?? null;
+        if (Math.min(j.n, 100) !== Math.min(cur.length, 100) && cur.length < 100 || String(pinned ?? '') !== String(j.pin ?? '')) refetch(); // something was deleted or pinned
+        return cur;
+      });
     };
-    const poll = async () => {
-      try {
-        const r = await fetch(`/api/live?event=${eventId}&since=${last.current}`, { cache: 'no-store' });
-        const j = await r.json();
-        if (!alive) return;
-        add(j.updates ?? []);
-        if (j.score) setSc(j.score);
-        if (j.status) setSt(j.status);
-        if (j.status === 'ended') return;
-      } catch {}
-      if (alive) timer = setTimeout(poll, 8000);
-    };
-    if (typeof EventSource === 'undefined') { setMode('poll'); poll(); }
-    else {
+    const startPolling = () => { poll ??= setInterval(() => { if (!document.hidden) fetch(`/api/live?event=${eventId}&since=${last.current}`, { cache: 'no-store' }).then((r) => r.json()).then((j) => { take(j.updates ?? []); if (j.status) setStatus(j.status); if (j.score) setScore(j.score); }).catch(() => {}); }, 5000); };
+    if ('EventSource' in window) {
       es = new EventSource(`/api/live/stream?event=${eventId}&since=${last.current}`);
-      es.addEventListener('updates', (e) => add(JSON.parse((e as MessageEvent).data)));
-      es.addEventListener('state', (e) => { const d = JSON.parse((e as MessageEvent).data); setSt(d.status); setSc(d.score ?? {}); if (d.status === 'ended') es?.close(); });
-      es.onerror = () => { if (!alive) return; es?.close(); es = null; setMode('poll'); poll(); };
-    }
-    return () => { alive = false; es?.close(); clearTimeout(timer); };
-  }, [eventId]);
+      es.addEventListener('updates', (e) => take(JSON.parse((e as MessageEvent).data)));
+      es.addEventListener('state', (e) => state(JSON.parse((e as MessageEvent).data)));
+      es.onerror = () => { es?.close(); es = null; startPolling(); };
+    } else startPolling();
+    return () => { es?.close(); clearInterval(poll); };
+  }, [eventId, status, refetch]);
 
-  const teams = ([['a', sc.a], ['b', sc.b]] as const).filter((x): x is readonly ['a' | 'b', Team] => !!x[1]?.name);
-  return (
-    <div className="space-y-4">
-      <div className="glass rounded-lg p-5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="chip inline-flex items-center gap-1.5">{st === 'live' && <span className="pulse" aria-hidden="true" />}{st === 'ended' ? 'Ended' : st === 'live' ? 'Live' : 'Upcoming'}</span>
-          <span className="text-xs text-[var(--mu)]">{st === 'ended' ? 'Final' : mode === 'push' ? 'Updating live' : 'Refreshing every few seconds'}</span>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-4">
-          {teams.map(([k, t]) => (
-            <div key={k} className={sc.batting === k && st === 'live' ? 'border-l-2 border-[var(--bl)] pl-3' : 'pl-3'}>
-              <p className="text-sm text-[var(--mu)]">{t.name}{sc.batting === k && st === 'live' && <span className="ml-1.5 text-[var(--bl)]">● batting</span>}</p>
-              <p className="headline text-[2rem] font-extrabold leading-tight">{t.score}</p>
-              {t.overs && <p className="text-sm text-[var(--t2)]">{t.overs} ov</p>}
-            </div>
-          ))}
-        </div>
-        {sc.note && <p className="mt-3 border-t border-[var(--line)] pt-3 text-[15px] font-medium">{sc.note}</p>}
+  useEffect(() => { if (status !== 'live') return; const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, [status]);
+
+  const teams = [score.a, score.b].filter((t): t is Team => !!t?.name);
+  const pinned = ups.find((u) => u.pinned);
+  const rest = ups.filter((u) => !u.pinned);
+  const began = startedAt ? new Date(startedAt).getTime() : null;
+  const finish = ended ? new Date(ended).getTime() : null;
+
+  const item = (u: Upd, pin = false) => (
+    <li key={u.id} className={`lv-item ${u.kind} ${pin ? 'pin' : ''}`}>
+      <div className="lv-time"><b>{CLOCK.format(new Date(u.created_at)).toUpperCase()}</b><span>{DAY.format(new Date(u.created_at))}</span></div>
+      <div className="lv-card">
+        {(pin || u.kind !== 'update') && <p className="lv-tag">{pin ? 'Pinned' : u.kind === 'key' ? 'Key moment' : 'Breaking'}</p>}
+        <p className="lv-body">{u.body}</p>
+        {u.image && <PostMedia cover={u.image} title={u.body.slice(0, 80)} />}
+        <p className="lv-ago"><TimeAgo iso={u.created_at} /></p>
       </div>
+    </li>
+  );
 
-      <section aria-live="polite" aria-label="Timeline">
-        <h2 className="gh">Timeline</h2>
-        {items.length === 0 && <p className="px-2 py-2 text-[var(--mu)]">No updates yet. This page updates by itself.</p>}
-        <ol className="relative ml-2 border-l border-[var(--line)]">
-          {items.map((u) => {
-            const m = moment(u.body);
-            return (
-              <li key={u.id} className={`relative py-3 pl-6 pr-2 transition-colors duration-1000 ${fresh.has(u.id) ? 'bg-[var(--sf)]' : ''}`}>
-                <span aria-hidden="true" className={`absolute -left-[5px] top-[1.15rem] h-2.5 w-2.5 rounded-full ${m ? 'bg-[var(--bl)]' : 'bg-[var(--mu)]'} ring-4 ring-[var(--bg)]`} />
-                <p className="mb-0.5 flex items-center gap-2 text-xs text-[var(--mu)]">
-                  <TimeAgo iso={u.created_at} className="font-semibold text-[var(--t2)]" />
-                  <span>· {new Date(u.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST</span>
-                  {fresh.has(u.id) && <span className="tp">New</span>}
-                </p>
-                <p className="flex items-start gap-2 text-[16px] leading-snug">
-                  {m && <span className={`mt-0.5 grid h-5 min-w-5 place-items-center rounded px-1 text-[11px] font-bold ${m.tone}`}>{m.tag}</span>}
-                  <span>{u.body}</span>
-                </p>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
+  return (
+    <div>
+      <header className="lv-head">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`live-badge ${status}`}>{status === 'live' && <span className="pulse" aria-hidden="true" />}{status === 'live' ? 'LIVE' : status === 'scheduled' ? 'UPCOMING' : 'ENDED'}</span>
+          <span className="chip capitalize">{topic}</span>
+          {began && status === 'live' && <span className="text-sm text-[var(--mu)]">Started {CLOCK.format(new Date(began)).toUpperCase()} · {span(now - began)} ago</span>}
+          {status === 'ended' && began && finish && <span className="text-sm text-[var(--mu)]">Lasted {span(finish - began)}</span>}
+        </div>
+        <h1 className="art-title !mt-3">{title}</h1>
+        {summary && <p className="art-dek !mt-2">{summary}</p>}
+      </header>
+
+      {teams.length > 0 && (
+        <section aria-label="Scoreboard" className="lv-score">
+          {teams.map((t, i) => (
+            <div key={t.name} className={score.batting === (i === 0 ? 'a' : 'b') ? 'on' : ''}><span>{t.name}</span><b>{t.score}</b>{t.overs && <small>({t.overs})</small>}</div>
+          ))}
+          {score.note && <p>{score.note}</p>}
+        </section>
+      )}
+
+      {status === 'ended' && <p className="lv-ended">This event has ended. The timeline below is the full record.</p>}
+      {status === 'scheduled' && <p className="lv-ended">This event has not started yet. This page will start filling in as soon as it does.</p>}
+
+      <ol className="lv-list" aria-live="polite" aria-label="Updates, newest first">
+        {pinned && item(pinned, true)}
+        {rest.map((u) => item(u))}
+      </ol>
+      {ups.length === 0 && status !== 'scheduled' && <p className="p-6 text-center text-[var(--mu)]">No updates yet. The first one will appear here.</p>}
     </div>
   );
 }

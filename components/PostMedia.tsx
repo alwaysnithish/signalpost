@@ -22,7 +22,7 @@ export default function PostMedia({ cover, videoId, secs, title }: { cover: stri
       <div className="post-media"><SecurePlayer src={`/media/${videoId}`} poster={cover} label={title} autoPlay /></div>
     ) : (
       <button type="button" onClick={() => setPlaying(true)} aria-label={`Play video: ${title}`} className="post-media post-poster">
-        <img src={cover} alt="" loading="lazy" decoding="async" />
+        <img src={cover.replace(/\?w=\d+/, '?w=960')} alt="" loading="lazy" decoding="async" onLoad={(e) => e.currentTarget.classList.add('ready')} />
         <span className="fc-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
         {secs ? <span className="dur">{fmtDur(secs)}</span> : null}
       </button>
@@ -31,7 +31,7 @@ export default function PostMedia({ cover, videoId, secs, title }: { cover: stri
   return (
     <>
       <button type="button" onClick={() => setZoom(true)} aria-label={`View picture full screen: ${title}`} className="post-media post-img">
-        <img src={cover} alt="" loading="lazy" decoding="async" />
+        <img src={cover.replace(/\?w=\d+/, '?w=1200')} alt="" loading="lazy" decoding="async" onLoad={(e) => e.currentTarget.classList.add('ready')} />
       </button>
       {zoom && (
         <div role="dialog" aria-modal="true" aria-label="Picture" className="lightbox" onClick={() => setZoom(false)}>

@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, HeadObjectCommand, HeadBucketCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomBytes } from 'node:crypto';
 import { MB } from './files';
@@ -67,3 +67,89 @@ export async function readHead(key: string, bytes = 4096): Promise<Uint8Array> {
  */
 export const deleteObject = (key: string, versionId?: string) =>
   s3().send(new DeleteObjectCommand({ Bucket: Bucket(), Key: key, ...(versionId ? { VersionId: versionId } : {}) })).catch(() => {});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Everything below keeps uploads working in the real world: server-side uploads (documents, SVG, files that skip the browser path),
+// a verification step that tolerates a slow or restricted bucket, and a diagnostic that tells an admin exactly what is misconfigured.
+// ---------------------------------------------------------------------------------------------------------------------------------
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export type S3ErrorInfo = { code: string; status: number | null; message: string };
+export function s3ErrorInfo(e: unknown): S3ErrorInfo {
+  const x = e as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number }; message?: string };
+  return { code: x?.Code || x?.name || 'Error', status: x?.$metadata?.httpStatusCode ?? null, message: String(x?.message ?? e).slice(0, 300) };
+}
+
+/** Server-side upload straight into the bucket (never to disk or the database). Used for documents, sanitized SVG and processed images. */
+export async function putObjectServer(key: string, body: Buffer, contentType: string, opts: { disposition?: string } = {}) {
+  await s3().send(new PutObjectCommand({ Bucket: Bucket(), Key: key, Body: body, ContentType: contentType, CacheControl: CACHE_CONTROL, ...(opts.disposition ? { ContentDisposition: opts.disposition } : {}) }));
+  return publicUrlFor(key);
+}
+
+const MIME_BY_EXT: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm' };
+
+/**
+ * Confirms that the browser's upload really is in the bucket. Asks the bucket directly (retrying, because a just-written object can take a moment);
+ * if the application key may not read objects, falls back to asking the public CDN address instead of failing the upload.
+ */
+export async function verifyObject(key: string): Promise<{ size: number; type: string; versionId?: string; via: 's3' | 'cdn' }> {
+  let last: unknown;
+  for (let i = 0; i < 4; i++) {
+    try { return { ...(await headObject(key)), via: 's3' }; }
+    catch (e) { last = e; if (s3ErrorInfo(e).status === 403) break; await sleep(350 * (i + 1)); }
+  }
+  const r = await fetch(publicUrlFor(key), { method: 'HEAD', signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (r?.ok) {
+    const type = r.headers.get('content-type') ?? MIME_BY_EXT[key.split('.').pop() ?? ''] ?? '';
+    return { size: Number(r.headers.get('content-length') ?? 0), type, via: 'cdn' };
+  }
+  throw last ?? new Error('not found');
+}
+
+/** Like readHead, but falls back to a Range request on the public address. */
+export async function readHeadSafe(key: string, bytes = 4096): Promise<Uint8Array> {
+  try { return await readHead(key, bytes); } catch { /* try the CDN */ }
+  const r = await fetch(publicUrlFor(key), { headers: { range: `bytes=0-${bytes - 1}` }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`cdn ${r.status}`);
+  return new Uint8Array((await r.arrayBuffer()).slice(0, bytes));
+}
+
+export type Check = { name: string; ok: boolean; detail: string };
+/** Admin diagnostic: walks through every step of an upload and playback and reports which one breaks. */
+export async function s3Diagnose(siteOrigin: string): Promise<Check[]> {
+  const out: Check[] = [];
+  const add = (name: string, ok: boolean, detail: string) => { out.push({ name, ok, detail }); return ok; };
+  const missing = ['S3_ENDPOINT', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_BUCKET_NAME', 'S3_PUBLIC_URL'].filter((k) => !process.env[k]);
+  if (!add('Settings present', missing.length === 0, missing.length ? `Missing: ${missing.join(', ')}` : `${process.env.S3_BUCKET_NAME} @ ${process.env.S3_ENDPOINT}, public ${s3Base()}`)) return out;
+  try { await s3().send(new HeadBucketCommand({ Bucket: Bucket() })); add('Bucket reachable with this key', true, 'HeadBucket OK'); }
+  catch (e) { const i = s3ErrorInfo(e); add('Bucket reachable with this key', false, `${i.code} (${i.status}). Check S3_BUCKET_NAME, the endpoint region, and that the application key is allowed on this bucket.`); return out; }
+
+  const key = `uploads/diagnostics/${randomBytes(8).toString('hex')}.mp4`;
+  const bytes = Buffer.alloc(64 * 1024, 7); // 64 KB of data, enough to test ranges
+  let versionId: string | undefined;
+  try {
+    const { uploadUrl, headers } = await presignPut(key, 'video/mp4', bytes.length);
+    // 1. CORS: would a browser on this site be allowed to PUT?
+    const pre = await fetch(uploadUrl, { method: 'OPTIONS', headers: { origin: siteOrigin, 'access-control-request-method': 'PUT', 'access-control-request-headers': 'content-type,cache-control' }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const allowOrigin = pre?.headers.get('access-control-allow-origin');
+    add('Bucket CORS allows browser uploads from this site', !!pre && pre.status < 300 && (allowOrigin === '*' || allowOrigin === siteOrigin), pre ? `preflight ${pre.status}, allow-origin: ${allowOrigin ?? '(none)'}. Add the CORS rule from SETUP.md to the bucket.` : 'preflight could not be sent');
+    // 2. The presigned PUT itself
+    const put = await fetch(uploadUrl, { method: 'PUT', headers, body: new Uint8Array(bytes), signal: AbortSignal.timeout(20000) });
+    if (!add('Presigned upload accepted', put.ok, put.ok ? `PUT ${put.status}` : `PUT ${put.status}: ${(await put.text()).slice(0, 200)}`)) return out;
+    // 3. Can the server confirm the object? (This is the step behind the 409 "file did not arrive".)
+    try { const h = await headObject(key); versionId = h.versionId; add('Server can confirm the uploaded file', h.size === bytes.length, `HeadObject size ${h.size}, type ${h.type}`); }
+    catch (e) { const i = s3ErrorInfo(e); add('Server can confirm the uploaded file', false, `${i.code} (${i.status}). The application key needs the readFiles capability; RawSignal falls back to the CDN, so this is a warning, not a blocker.`); }
+    // 4. The public address
+    const get = await fetch(publicUrlFor(key), { signal: AbortSignal.timeout(10000) }).catch(() => null);
+    add('Public address serves the file', !!get?.ok, get ? `${get.status}, ${get.headers.get('content-type')}` : 'no response');
+    // 5. Range requests (video seeking)
+    const rng = await fetch(publicUrlFor(key), { headers: { range: 'bytes=1000-1999' }, signal: AbortSignal.timeout(10000) }).catch(() => null);
+    const cr = rng?.headers.get('content-range'); const len = rng ? (await rng.arrayBuffer()).byteLength : 0;
+    add('Range requests work (video seeking)', rng?.status === 206 && len === 1000 && !!cr, rng ? `status ${rng.status}, content-range ${cr ?? '(none)'}, ${len} bytes. ${rng.status === 200 ? 'The CDN ignored the Range header: use the Worker from SETUP.md.' : ''}` : 'no response');
+    add('Public address sends Accept-Ranges', /bytes/i.test(get?.headers.get('accept-ranges') ?? rng?.headers.get('accept-ranges') ?? ''), get?.headers.get('accept-ranges') ?? '(none)');
+  } catch (e) {
+    add('Diagnostic', false, s3ErrorInfo(e).message);
+  } finally {
+    await deleteObject(key, versionId);
+  }
+  return out;
+}

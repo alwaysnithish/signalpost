@@ -46,11 +46,13 @@ export default function FeedCard({ a }: { a: FeedItem }) {
           {a.summary && <p className="post-sum">{a.summary}</p>}
         </Link>
 
-        {a.article_id && !isShort && (a.format === 'article' || a.format === 'digest') && <PostBody articleId={a.article_id} lang={a.lang} />}
+        {a.article_id && (a.has_poll
+          ? <PostBody articleId={a.article_id} lang={a.lang} autoOpen />
+          : !isShort && (a.format === 'article' || a.format === 'digest') && <PostBody articleId={a.article_id} lang={a.lang} />)}
         {cover && <PostMedia cover={cover} videoId={a.video_id} secs={a.video_secs} title={a.title} />}
 
         {a.article_id && (
-          <ActionRow articleId={a.article_id} href={href} code={a.public_id ? shortCode('A', a.public_id) : undefined} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} />
+          <ActionRow title={a.title} articleId={a.article_id} href={href} code={a.public_id ? shortCode('A', a.public_id) : undefined} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} />
         )}
       </article>
     </li>

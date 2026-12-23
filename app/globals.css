@@ -723,7 +723,7 @@ html, body { overflow-x: clip; }
 /* =====================================================================
    Twitter-style frame: three fixed columns centred on the screen, empty space on both sides of wide monitors
    ===================================================================== */
-:root { --col: 640px; --rail-l: 240px; --rail-r: 300px; --frame: calc(var(--rail-l) + var(--col) + var(--rail-r)); }
+:root { --col: 700px; --rail-l: 232px; --rail-r: 300px; --frame: calc(var(--rail-l) + var(--col) + var(--rail-r)); }
 .app-header > div { max-width: calc(var(--frame) + 3rem); margin-inline: auto; }
 .shell { max-width: var(--frame); justify-content: center; }
 .main-col { flex: 0 1 var(--col); width: var(--col); max-width: var(--col); padding: 0 0 5rem; background: var(--cd); border-inline: 1px solid var(--ln); min-height: calc(100dvh - var(--hdr)); }
@@ -810,3 +810,106 @@ a, button { touch-action: manipulation; }
 .article figure.embed iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: var(--sf); }
 .article figure.embed iframe[height] { aspect-ratio: auto; }
 .article figure.embed iframe[src*="instagram.com"], .article figure.embed iframe[src*="tiktok.com"], .article figure.embed iframe[src*="platform.twitter.com"] { max-width: 540px; margin-inline: auto; }
+
+/* Logo: light tile on dark pages (inverse), so it never blends into the background */
+:root { --logo-bg: #0b1e2d; --logo-fg: #ffffff; }
+[data-theme="dark"] { --logo-bg: #eef4ff; --logo-fg: #0b1e2d; }
+[data-theme="dark"] .post-head svg[role="img"], [data-theme="dark"] .app-header svg[role="img"] { box-shadow: 0 0 0 1px rgba(255,255,255,.12); border-radius: 22%; }
+
+/* Share menu */
+.share-pop { position: absolute; z-index: 40; right: 0; bottom: calc(100% + 6px); min-width: 14rem; padding: .35rem; border-radius: 14px; background: var(--cd); border: 1px solid var(--ln); box-shadow: 0 12px 40px rgba(8,20,40,.22); }
+@media (max-width: 640px) { .share-pop { position: fixed; inset: auto 0 0 0; right: auto; bottom: 0; min-width: 0; border-radius: 18px 18px 0 0; padding: .6rem .6rem calc(.8rem + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(8,20,40,.35); } }
+
+/* ===== Editor: insert bar, removable blocks, poll look ===== */
+.ed-insert { position: sticky; top: var(--hdr, 56px); z-index: 12; display: flex; gap: .35rem; overflow-x: auto; padding: .45rem .15rem; margin-bottom: .6rem; background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ln); scrollbar-width: none; }
+.ed-insert::-webkit-scrollbar { display: none; }
+.ed-ins { flex: none; padding: .38rem .85rem; border-radius: 999px; border: 1px solid var(--ln); background: var(--cd); font-size: 13.5px; font-weight: 600; }
+.ed-ins:hover { background: var(--sf); }
+.ed-surface figure { position: relative; outline: 1px dashed var(--ln); outline-offset: 4px; border-radius: 12px; }
+.ed-surface figure::after { content: '✕'; position: absolute; z-index: 5; top: 8px; right: 8px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 999px; background: rgba(10,20,40,.78); color: #fff; font: 700 13px/1 var(--font-ui); cursor: pointer; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.ed-surface figure:hover::after { background: #1d4ed8; }
+.ed-surface figure.poll > figcaption::before { content: 'Poll · '; font-weight: 700; color: var(--bl); }
+.ed-surface figure.poll { padding: 1rem; border: 1px solid var(--ln); background: var(--sf); }
+@media (max-width: 640px) { .ed-insert { top: var(--hdr, 52px); } .ed-surface { font-size: 1.05rem; } }
+
+/* Poll inside a post */
+.article figure.poll { margin-block: 1.1rem; padding: 0; border: 0; }
+.poll-card { padding: 1rem; border: 1px solid var(--ln); border-radius: 16px; background: var(--sf); }
+.poll-q { margin: 0 0 .7rem; font-size: 1.05rem; font-weight: 700; line-height: 1.35; }
+.poll-opt, .poll-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; margin-top: .45rem; padding: .65rem .9rem; border: 1px solid var(--ln); border-radius: 12px; background: var(--cd); font-weight: 600; text-align: left; overflow: hidden; }
+.poll-opt:hover { border-color: var(--bl); }
+.poll-bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--bl) 22%, transparent); transition: width .7s ease; }
+.poll-row[data-mine='true'] { border-color: var(--bl); }
+.poll-label, .poll-pc { position: relative; }
+.poll-meta { margin-top: .6rem; font-size: .8125rem; color: var(--mu); }
+
+/* ===== Live ===== */
+.live-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .22rem .65rem; border-radius: 999px; background: var(--sf); color: var(--tx); font-size: 11.5px; font-weight: 800; letter-spacing: .08em; }
+.live-badge.live { background: var(--bl); color: #fff; }
+.live-badge.live .pulse { background: #fff; }
+.live-list { list-style: none; margin: 0; padding: 0; }
+.live-topic { padding: .28rem .8rem; border-radius: 999px; border: 1px solid var(--ln); background: var(--cd); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.live-topic[aria-current='true'] { background: var(--tx); border-color: var(--tx); color: var(--bg); }
+.live-card { display: block; padding: .95rem 1rem; border-bottom: 1px solid var(--ln); }
+.live-card > * + * { margin-top: .5rem; }
+.live-card:hover { background: color-mix(in srgb, var(--sf) 45%, transparent); }
+.live-title { font-size: clamp(1.05rem, 1rem + .3vw, 1.25rem); line-height: 1.35; font-weight: 750; }
+.live-cover { width: 100%; max-height: 22rem; object-fit: cover; border-radius: 14px; border: 1px solid var(--ln); }
+.live-last { padding: .6rem .8rem; border-radius: 12px; background: var(--sf); font-size: .95rem; line-height: 1.5; }
+.live-last b { display: block; margin-bottom: .15rem; font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color: var(--bl); }
+.live-strip { border-radius: 0 !important; border-width: 0 0 1px !important; }
+
+.lv-head { padding: 1rem 1rem .75rem; }
+.lv-score { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: 0 1rem .5rem; padding: .85rem 1rem; border-radius: 14px; background: var(--sf); }
+.lv-score div { display: flex; align-items: baseline; gap: .5rem; font-size: 1.05rem; }
+.lv-score div.on b { color: var(--bl); }
+.lv-score small { color: var(--mu); }
+.lv-score p { flex-basis: 100%; font-size: .9rem; color: var(--t2); }
+.lv-ended { margin: .5rem 1rem; padding: .7rem .9rem; border-radius: 12px; background: var(--sf); color: var(--t2); font-size: .95rem; }
+.lv-list { list-style: none; margin: .5rem 0 0; padding: 0 1rem 1rem; }
+.lv-item { display: grid; grid-template-columns: 4.2rem 1fr; gap: .75rem; position: relative; padding-bottom: 1rem; }
+.lv-item::before { content: ''; position: absolute; left: 4.2rem; top: .45rem; bottom: -.2rem; width: 2px; margin-left: .2rem; background: var(--ln); }
+.lv-item::after { content: ''; position: absolute; left: calc(4.2rem - .35rem); top: .45rem; width: 11px; height: 11px; margin-left: .2rem; border-radius: 999px; background: var(--cd); border: 2px solid var(--bl); }
+.lv-item.key::after, .lv-item.breaking::after, .lv-item.pin::after { background: var(--bl); }
+.lv-time { display: flex; flex-direction: column; text-align: right; line-height: 1.25; }
+.lv-time b { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.lv-time span { font-size: .75rem; color: var(--mu); }
+.lv-card { margin-left: 1rem; min-width: 0; padding: .7rem .9rem; border: 1px solid var(--ln); border-radius: 14px; background: var(--cd); }
+.lv-item.breaking .lv-card, .lv-item.pin .lv-card { border-color: var(--bl); box-shadow: inset 3px 0 0 var(--bl); }
+.lv-item.key .lv-card { background: color-mix(in srgb, var(--bl) 7%, var(--cd)); }
+.lv-tag { margin-bottom: .25rem; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--bl); }
+.lv-body { font-size: 1rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lv-ago { margin-top: .4rem; font-size: .75rem; color: var(--mu); }
+@media (max-width: 480px) { .lv-item { grid-template-columns: 3.4rem 1fr; gap: .5rem; } .lv-item::before { left: 3.4rem; } .lv-item::after { left: calc(3.4rem - .35rem); } .lv-card { margin-left: .8rem; padding: .6rem .75rem; } }
+
+
+/* ===== Final polish: wider centre, safe on phones, centred play icon, smooth media ===== */
+/* Play button is always dead centre of the video, in the feed, on the Videos page and everywhere else */
+.fc-play, .post-poster .fc-play { position: absolute !important; left: 50% !important; top: 50% !important; right: auto !important; bottom: auto !important; translate: -50% -50%; margin: 0; display: grid; place-items: center; }
+/* Media appear smoothly: a soft placeholder first, then the picture fades in whole instead of drawing slowly from the top */
+.post-media { background: linear-gradient(100deg, var(--sf) 30%, color-mix(in srgb, var(--sf) 40%, var(--cd)) 50%, var(--sf) 70%) 0 0 / 220% 100%; }
+.post-img img, .post-poster img { opacity: 0; transition: opacity .35s ease; }
+.post-img img.ready, .post-poster img.ready { opacity: 1; }
+.post-img img:not(.ready), .post-poster img:not(.ready) { min-height: 12rem; }
+noscript .post-img img, noscript .post-poster img { opacity: 1; }
+.post-media, .post-media * { -webkit-user-drag: none; }
+
+/* Nothing may push the page wider than the phone screen */
+html, body { max-width: 100%; overflow-x: clip; }
+.shell, .main-col, .page, .feed-wide, .article-wide, .wide-page, .feed, .fc, .art-card, .article { min-width: 0; max-width: 100%; }
+.article img, .article video, .article iframe, .article table, .article pre, .post-media, .post-media img { max-width: 100%; }
+.article table { display: block; overflow-x: auto; }
+.article pre, .article code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.post-title, .post-short, .post-sum, .article, .lv-body { overflow-wrap: anywhere; }
+.tabs, .chips, .catbar-list, .ed-insert { max-width: 100%; }
+.chips { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips a { flex: none; }
+@media (max-width: 1023px) {
+  .app-header > div { max-width: 100%; }
+  .fc.post [aria-label="Actions"] { max-width: none; margin-inline: -.25rem; }
+  .fc.post [aria-label="Actions"] button, .fc.post [aria-label="Actions"] a, .fc.post [aria-label="Actions"] > span { padding-inline: .45rem; }
+  .post-head .chip { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .post-who { flex-wrap: nowrap; }
+}
+.lv-time { padding-right: .9rem; }

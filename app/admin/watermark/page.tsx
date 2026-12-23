@@ -1,3 +1,4 @@
+import { brandText } from '@/lib/brand';
 import { requireRole } from '@/lib/auth';
 import { q } from '@/lib/db';
 import { saveWatermark } from './actions';
@@ -8,7 +9,7 @@ export default async function Page() {
   await requireRole('admin');
   const s = await q<{ key: string; value: unknown }>("select key, value from settings where key in ('watermark_enabled','watermark_text')");
   const on = s.find((x) => x.key === 'watermark_enabled')?.value !== false;
-  const text = String(s.find((x) => x.key === 'watermark_text')?.value ?? 'RawSignal');
+  const text = brandText(s.find((x) => x.key === 'watermark_text')?.value);
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-extrabold">Image watermark</h1>

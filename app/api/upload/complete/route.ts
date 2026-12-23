@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { q } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 import { detect, cleanName } from '@/lib/files';
-import { S3_TYPES, deleteObject, headObject, publicUrlFor, readHead } from '@/lib/s3';
+import { S3_TYPES, deleteObject, publicUrlFor, verifyObject, readHeadSafe, s3ErrorInfo } from '@/lib/s3';
 
 export const runtime = 'nodejs';
 
@@ -24,12 +24,19 @@ export async function POST(req: NextRequest) {
   const type = S3_TYPES[intent.content_type];
   let versionId: string | undefined; // Backblaze keeps versions: delete this one to remove the data, not just hide it
   const reject = async (error: string, status = 422) => { await deleteObject(key, versionId); await q('delete from upload_intents where key = $1', [key]); return NextResponse.json({ error }, { status }); };
-  let head: { size: number; type: string; versionId?: string };
-  try { head = await headObject(key); } catch { return NextResponse.json({ error: 'The file did not arrive. Try uploading again.' }, { status: 409 }); }
+  let head: { size: number; type: string; versionId?: string; via: 's3' | 'cdn' };
+  try { head = await verifyObject(key); }
+  catch (e) {
+    const info = s3ErrorInfo(e);
+    console.error('upload/complete: could not confirm the object', key, info);
+    // 403 = the server's key may not read this bucket; 404/NoSuchKey = the browser's upload really did not land (wrong bucket, blocked PUT, expired link).
+    if (info.status === 403) return NextResponse.json({ error: 'The upload reached storage but the server was not allowed to confirm it. Ask the admin to run the storage check (/api/admin/upload-check).', detail: info }, { status: 502 });
+    return NextResponse.json({ error: 'The file did not arrive in storage. Try uploading again.', detail: info }, { status: 409 });
+  }
   versionId = head.versionId;
   if (!type || head.size <= 0 || head.size > type.max || (intent.size_bytes && Number(intent.size_bytes) !== head.size)) return reject('The uploaded file has the wrong size.');
-  if (head.type.split(';')[0].trim().toLowerCase() !== intent.content_type) return reject('The uploaded file has the wrong type.');
-  const real = detect(await readHead(key), `x.${type.ext}`);
+  if (head.type && head.type.split(';')[0].trim().toLowerCase() !== intent.content_type) return reject('The uploaded file has the wrong type.');
+  const real = detect(await readHeadSafe(key).catch(() => new Uint8Array()), `x.${type.ext}`);
   if (!real || real.mime !== intent.content_type) return reject('This file is not a real ' + intent.content_type.split('/')[1].toUpperCase() + ' file.');
 
   const alt = typeof b?.alt === 'string' ? b.alt.trim().slice(0, 200) : '';

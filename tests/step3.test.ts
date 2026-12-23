@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { safeKey } from '../lib/storage';
+import { safeEvidenceKey } from '../lib/storage';
 import { validateSlug } from '../lib/slug';
 import { TASKS } from '../lib/ai';
 
 describe('step 3 helpers', () => {
-  it('only accepts generated storage keys', () => {
-    expect(safeKey('0123456789abcdef0123456789abcdef.jpg')).toBe(true);
-    expect(safeKey('../../etc/passwd')).toBe(false);
-    expect(safeKey('abc.gif')).toBe(false);
+  it('only accepts generated evidence keys', () => {
+    expect(safeEvidenceKey('0123456789abcdef0123456789abcdef.pdf')).toBe(true);
+    expect(safeEvidenceKey('../../etc/passwd')).toBe(false);
+    expect(safeEvidenceKey('abc.gif')).toBe(false);
   });
   it('reserves the new top-level routes', () => {
     for (const s of ['account', 'studio', 'media', 'short-links', 'verify-email', 'forgot', 'reset']) expect(validateSlug(s)).not.toBeNull();

@@ -14,6 +14,7 @@
     "db:size": "node scripts/db.mjs size",
     "db:grant": "node scripts/db.mjs grant",
     "db:cleanup": "node scripts/db.mjs cleanup",
+    "media:fix": "node scripts/db.mjs media-fix",
     "db:check": "node scripts/db-check.mjs"
   },
   "dependencies": {

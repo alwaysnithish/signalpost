@@ -6,7 +6,7 @@ import { timeAgo } from '@/lib/time';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Search' };
 
-const TYPES: [string, string][] = [['all', 'All'], ['articles', 'Articles'], ['digest', 'Digest'], ['live', 'Live'], ['polls', 'Polls']];
+const TYPES: [string, string][] = [['all', 'All'], ['articles', 'Articles'], ['digest', 'Digest'], ['live', 'Live']];
 type Story = { title: string; slug: string; lang: Lang; summary: string | null; format: string; category: string | null; published_at: string; tags: string[] };
 
 export default async function Page({ searchParams }: { searchParams: { q?: string; lang?: string; t?: string } }) {
@@ -14,9 +14,8 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
   const lang = 'all';
   const type = TYPES.some(([k]) => k === searchParams.t) ? searchParams.t! : 'all';
   const showStories = ['all', 'articles', 'digest', 'live'].includes(type);
-  const showPolls = type === 'all' || type === 'polls';
 
-  const [trending, stories, polls] = await Promise.all([
+  const [trending, stories] = await Promise.all([
     q<{ tag: string; n: number }>(
       `select tg as tag, count(*)::int as n from article_translations t
        join articles a on a.id = t.article_id, unnest(t.tags) tg
@@ -31,8 +30,6 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
               or strpos(lower(t.title), lower($1)) > 0 or t.title % $1 or exists (select 1 from unnest(t.tags) tg where tg = lower($1)))
          and ($3 = 'all' or ($3 = 'articles' and a.format = 'article') or ($3 = 'digest' and a.format = 'digest') or ($3 = 'live' and a.format = 'live'))
        order by a.published_at desc limit 40`, [term, lang, type]).catch(() => null) : Promise.resolve([] as Story[]),
-    showPolls ? q<{ id: string; question: string }>(
-      `select id, question from polls where active and ($1 = '' or question ilike '%' || $1 || '%') order by created_at desc limit 10`, [term]).catch(() => []) : Promise.resolve([]),
   ]);
 
   const qs = (over: Record<string, string>) => {
@@ -42,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
   const chip = (on: boolean) => `whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-bold ${on ? 'bg-[var(--bl)] text-[var(--bg)]' : 'glass text-[var(--t2)]'}`;
   const tag = 'rounded-full bg-[var(--sf)] px-2.5 py-0.5 text-xs font-bold text-[var(--bl)] hover:underline';
 
-  const total = (stories?.length ?? 0) + polls.length;
+  const total = (stories?.length ?? 0);
 
   return (
     <div className="space-y-4 wide-page">
@@ -87,9 +84,6 @@ export default async function Page({ searchParams }: { searchParams: { q?: strin
               )}
             </div>
           </li>
-        ))}
-        {polls.map((p) => (
-          <li key={`p-${p.id}`}><Link href="/polls" className="fc !p-4 flex items-center gap-2"><span className="chip">Polls</span><b className="headline text-base">{p.question}</b></Link></li>
         ))}
       </ul>
     </div>

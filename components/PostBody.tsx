@@ -1,9 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import VideoGuard from './VideoGuard';
+import PollMount from './PollMount';
 
 // "Read full article" opens the whole post inside the feed, the way a long post expands on a timeline.
-export default function PostBody({ articleId, label = 'Read full article', lang }: { articleId: string; label?: string; lang: string }) {
+export default function PostBody({ articleId, label = 'Read full article', lang, autoOpen = false }: { articleId: string; label?: string; lang: string; autoOpen?: boolean }) {
   const [state, setState] = useState<'closed' | 'loading' | 'open' | 'error'>('closed');
   const [html, setHtml] = useState('');
 
@@ -19,11 +20,15 @@ export default function PostBody({ articleId, label = 'Read full article', lang 
     } catch { setState('error'); }
   }
 
+  useEffect(() => { if (autoOpen) open(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (state === 'open') {
     return (
       <div className="post-full">
         <div lang={lang} className="article" dangerouslySetInnerHTML={{ __html: html || '<p>No more text in this post.</p>' }} />
         <VideoGuard />
+        <PollMount />
         <button type="button" className="post-more" onClick={() => setState('closed')}>Show less</button>
       </div>
     );
