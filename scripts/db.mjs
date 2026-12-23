@@ -31,7 +31,7 @@ try {
       const { S3Client, DeleteObjectCommand } = await import('@aws-sdk/client-s3');
       const s3 = new S3Client({ region: process.env.S3_REGION, endpoint: process.env.S3_ENDPOINT, forcePathStyle: true, credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY } });
       for (const row of r.rows) {
-        if (/^uploads\\//.test(row.storage_key)) await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET_NAME, Key: row.storage_key })).catch((e) => console.warn('bucket delete failed', row.storage_key, e.name));
+        if (/^uploads\//.test(row.storage_key)) await s3.send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET_NAME, Key: row.storage_key })).catch((e) => console.warn('bucket delete failed', row.storage_key, e.name));
         await c.query('delete from media_assets where id = $1', [row.id]);
       }
       console.log('deleted', r.rowCount);
