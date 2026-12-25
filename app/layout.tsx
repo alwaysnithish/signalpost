@@ -1,9 +1,7 @@
 import Link from 'next/link';
 // Locally bundled fonts: no external Google Fonts request.
 import '@fontsource-variable/inter/wght.css';
-import '@fontsource-variable/newsreader/opsz.css';
 import '@fontsource-variable/noto-sans-telugu/wght.css';
-import '@fontsource-variable/noto-serif-telugu/wght.css';
 import './globals.css';
 import type { ReactNode } from 'react';
 
@@ -11,6 +9,8 @@ import { config } from '@/lib/config';
 import { activeCategories } from '@/lib/articles';
 import { activeBreaking } from '@/lib/breaking';
 import { getSocial } from '@/lib/social';
+import { getIntegrations } from '@/lib/integrations';
+import Analytics from '@/components/Analytics';
 import { LeftPanel, BottomNav, ThemeToggle } from '@/components/Nav';
 import Consent from '@/components/Consent';
 import DigestCountdown from '@/components/DigestCountdown';
@@ -70,12 +70,13 @@ document.documentElement.classList.add('js');
 `;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [cats, u, dt, breaking, social] = await Promise.all([
+  const [cats, u, dt, breaking, social, integ] = await Promise.all([
     activeCategories().catch(() => []),
     getUser().catch(() => null),
     q<{ value: unknown }>("select value from settings where key = 'digest_time'").catch(() => []),
     activeBreaking(),
     getSocial().catch(() => ({})),
+    getIntegrations().catch(() => ({ consent: true } as Awaited<ReturnType<typeof getIntegrations>>)),
   ]);
 
   const unread = u
@@ -89,6 +90,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <head>
         {/* Theme initialization */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* Site verification tags, set by an admin under Admin > Integrations */}
+        {integ.google_verification && <meta name="google-site-verification" content={integ.google_verification} />}
+        {integ.bing_verification && <meta name="msvalidate.01" content={integ.bing_verification} />}
       </head>
 
       <body>
@@ -162,6 +166,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
         {/* PWA service worker registration */}
         <PwaRegister />
+        <Analytics cfg={{ ga4: integ.ga4, gtm: integ.gtm, meta_pixel: integ.meta_pixel, clarity: integ.clarity, consent: integ.consent }} />
       </body>
     </html>
   );

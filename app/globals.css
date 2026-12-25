@@ -683,7 +683,6 @@ html, body { overflow-x: clip; }
 .post-title { font-size: clamp(1.05rem, 1rem + .25vw, 1.2rem); line-height: 1.45; font-weight: 650; letter-spacing: -.005em; text-wrap: pretty; }
 .post-short { font-size: clamp(1.05rem, 1rem + .3vw, 1.25rem); line-height: 1.55; font-weight: 500; white-space: pre-wrap; }
 .post-sum { margin-top: .4rem; font-size: 1rem; line-height: 1.6; color: var(--t2); }
-.post-text:hover .post-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 :lang(te) .post-title, .post-title:lang(te), .post-text:lang(te) p { line-height: 1.6; }
 
 /* Reading a whole post without leaving the feed */
@@ -816,9 +815,6 @@ a, button { touch-action: manipulation; }
 [data-theme="dark"] { --logo-bg: #eef4ff; --logo-fg: #0b1e2d; }
 [data-theme="dark"] .post-head svg[role="img"], [data-theme="dark"] .app-header svg[role="img"] { box-shadow: 0 0 0 1px rgba(255,255,255,.12); border-radius: 22%; }
 
-/* Share menu */
-.share-pop { position: absolute; z-index: 40; right: 0; bottom: calc(100% + 6px); min-width: 14rem; padding: .35rem; border-radius: 14px; background: var(--cd); border: 1px solid var(--ln); box-shadow: 0 12px 40px rgba(8,20,40,.22); }
-@media (max-width: 640px) { .share-pop { position: fixed; inset: auto 0 0 0; right: auto; bottom: 0; min-width: 0; border-radius: 18px 18px 0 0; padding: .6rem .6rem calc(.8rem + env(safe-area-inset-bottom)); box-shadow: 0 -12px 40px rgba(8,20,40,.35); } }
 
 /* ===== Editor: insert bar, removable blocks, poll look ===== */
 .ed-insert { position: sticky; top: var(--hdr, 56px); z-index: 12; display: flex; gap: .35rem; overflow-x: auto; padding: .45rem .15rem; margin-bottom: .6rem; background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--ln); scrollbar-width: none; }
@@ -913,3 +909,40 @@ html, body { max-width: 100%; overflow-x: clip; }
   .post-who { flex-wrap: nowrap; }
 }
 .lv-time { padding-right: .9rem; }
+
+/* Menus drawn above everything (share, reactions) */
+.layer { position: fixed; z-index: 1000; min-width: 14rem; max-width: calc(100vw - 16px); padding: .35rem; border-radius: 14px; background: var(--cd); border: 1px solid var(--ln); box-shadow: 0 16px 48px rgba(8,20,40,.28); }
+.layer-dim { position: fixed; inset: 0; z-index: 999; background: rgba(4,10,22,.45); }
+.layer-sheet { inset: auto 0 0 0; border-radius: 20px 20px 0 0; padding: .7rem .7rem calc(1rem + env(safe-area-inset-bottom)); border-width: 1px 0 0; max-width: none; animation: rs-sheet .18s ease-out; }
+@keyframes rs-sheet { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+.share-list { display: grid; }
+.reaction-tray { display: flex; gap: .15rem; min-width: 0; padding: .3rem; }
+.reaction-tray button { display: grid; place-items: center; gap: .1rem; width: 3.1rem; padding: .35rem 0; border-radius: 12px; font-size: 1.5rem; line-height: 1; transition: transform .12s; }
+.reaction-tray button small { font-size: .625rem; font-weight: 600; color: var(--mu); }
+.reaction-tray button:hover, .reaction-tray button:focus-visible { background: var(--sf); transform: translateY(-3px) scale(1.12); }
+.layer.tray-pop { min-width: 0; border-radius: 999px; }
+
+/* Tables: clean in the post and in the editor */
+.article table { display: table; width: 100%; margin: 1.2rem 0; border-collapse: separate; border-spacing: 0; font-size: .95em; border: 1px solid var(--ln); border-radius: 12px; overflow: hidden; }
+.article th, .article td { padding: .6rem .8rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--ln); border-right: 1px solid var(--ln); min-width: 6rem; }
+.article tr > :last-child { border-right: 0; }
+.article tbody tr:last-child > * { border-bottom: 0; }
+.article thead th, .article th { background: var(--sf); font-weight: 700; }
+.article tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--sf) 40%, transparent); }
+@media (max-width: 640px) { .article table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: normal; } }
+.ed-surface td, .ed-surface th { min-height: 2.4rem; outline: 0; }
+.ed-surface td:focus-within, .ed-surface th:focus-within { box-shadow: inset 0 0 0 2px var(--bl); }
+.ed-sep { flex: none; width: 1px; margin: .2rem .25rem; background: var(--ln); }
+.ed-tbl { background: var(--sf); }
+.ed-tbl.danger { color: var(--er); }
+
+/* Video player: native controls, sized to the video */
+.sp-player { position: relative; width: 100%; max-height: 80vh; overflow: hidden; border-radius: 14px; background: #000; }
+.sp-player video { display: block; width: 100%; height: 100%; max-height: 80vh; object-fit: contain; background: #000; }
+.sp-spin { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 999px; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; animation: rs-spin .8s linear infinite; pointer-events: none; }
+@keyframes rs-spin { to { transform: rotate(360deg); } }
+.sp-err { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; color: #fff; background: rgba(0,0,0,.7); }
+.post-media .sp-player { border-radius: 0; }
+
+/* Phone centring: the old design pulled the feed 12px past the screen edge to meet a padded page. The page has no side padding now, so no pull-out. */
+.feed, .tabs, .chips, .feed-wide, .article-wide, .wide-page { margin-inline: 0 !important; }

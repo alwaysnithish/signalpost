@@ -196,6 +196,7 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
   const body = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const savedRange = useRef<Range | null>(null);
+  const [inTable, setInTable] = useState(false);
   // Undo/redo history for the story text, one stack per language. Typing is grouped (one step per pause), inserts and formatting are one step each.
   const hist = useRef<Record<Lang, { stack: string[]; i: number }>>({ en: { stack: [], i: -1 }, te: { stack: [], i: -1 } });
   const histTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -239,7 +240,44 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
   };
   const undo = () => { flushHistory(); const h = hist.current[lang]; if (h.i > 0) { h.i--; applyHtml(h.stack[h.i]); setHv((v) => v + 1); } };
   const redo = () => { flushHistory(); const h = hist.current[lang]; if (h.i < h.stack.length - 1) { h.i++; applyHtml(h.stack[h.i]); setHv((v) => v + 1); } };
+  // ---- Tables: build, grow, shrink, header row, delete ----
+  const NEW_TABLE = '<table><thead><tr><th>Heading</th><th>Heading</th><th>Heading</th></tr></thead><tbody>' + '<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(3) + '</tbody></table><p><br></p>';
+  const curCell = (): HTMLTableCellElement | null => {
+    const n = window.getSelection()?.anchorNode;
+    const c = (n && (n.nodeType === 1 ? (n as HTMLElement) : n.parentElement))?.closest('td,th') as HTMLTableCellElement | null;
+    return c && body.current?.contains(c) ? c : null;
+  };
+  const cellLike = (src: Element, tag: 'td' | 'th') => { const c = document.createElement(tag); c.innerHTML = '<br>'; if (src.getAttribute('colspan')) c.removeAttribute('colspan'); return c; };
+  const tableAct = (what: 'addRow' | 'addCol' | 'delRow' | 'delCol' | 'header' | 'delTable') => {
+    const c = curCell(); if (!c) return;
+    const t = c.closest('table') as HTMLTableElement, row = c.parentElement as HTMLTableRowElement, i = c.cellIndex;
+    if (what === 'delTable') t.remove();
+    else if (what === 'addRow') { const nr = document.createElement('tr'); for (let k = 0; k < row.cells.length; k++) nr.appendChild(cellLike(row.cells[k], 'td')); const inHead = row.parentElement?.tagName === 'THEAD'; (inHead ? (t.tBodies[0] ?? t.appendChild(document.createElement('tbody'))) : row.parentElement!).insertBefore(nr, inHead ? (t.tBodies[0]?.rows[0] ?? null) : row.nextSibling); }
+    else if (what === 'addCol') Array.from(t.rows).forEach((r) => { const ref = r.cells[i]; const nc = cellLike(ref ?? r, ref?.tagName === 'TH' ? 'th' : 'td'); r.insertBefore(nc, ref ? ref.nextSibling : null); });
+    else if (what === 'delRow') { if (t.rows.length <= 1) t.remove(); else row.remove(); }
+    else if (what === 'delCol') { if (row.cells.length <= 1) t.remove(); else Array.from(t.rows).forEach((r) => r.cells[i]?.remove()); }
+    else if (what === 'header') {
+      const first = t.rows[0]; if (!first) return;
+      const toTh = first.cells[0]?.tagName !== 'TH';
+      Array.from(first.cells).forEach((cell) => { const n = document.createElement(toTh ? 'th' : 'td'); n.innerHTML = cell.innerHTML || '<br>'; cell.replaceWith(n); });
+      if (toTh && first.parentElement?.tagName !== 'THEAD') { let th = t.tHead; if (!th) { th = document.createElement('thead'); t.insertBefore(th, t.firstChild); } th.appendChild(first); }
+      if (!toTh && first.parentElement?.tagName === 'THEAD') { const tb = t.tBodies[0] ?? t.appendChild(document.createElement('tbody')); tb.insertBefore(first, tb.firstChild); t.tHead?.remove(); }
+    }
+    commitBody();
+  };
+  const onTableTab = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return false;
+    const c = curCell(); if (!c) return false;
+    e.preventDefault();
+    const cells = Array.from((c.closest('table') as HTMLTableElement).querySelectorAll('td,th')) as HTMLElement[];
+    let k = cells.indexOf(c) + (e.shiftKey ? -1 : 1);
+    if (k >= cells.length) { tableAct('addRow'); const again = Array.from((c.closest('table') as HTMLTableElement).querySelectorAll('td,th')) as HTMLElement[]; k = cells.length < again.length ? cells.length : k; return pick(again[k]); }
+    return pick(cells[k]);
+  };
+  function pick(cell?: HTMLElement) { if (!cell) return true; const r = document.createRange(); r.selectNodeContents(cell); r.collapse(true); const s2 = window.getSelection(); s2?.removeAllRanges(); s2?.addRange(r); return true; }
+
   const onKey = (e: React.KeyboardEvent) => {
+    if (onTableTab(e)) return;
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); redo(); }
@@ -266,6 +304,7 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
       const r = sel.getRangeAt(0);
       if (!el.contains(r.startContainer)) return;
       savedRange.current = r.cloneRange();
+      setInTable(!!(r.startContainer.nodeType === 1 ? (r.startContainer as HTMLElement) : r.startContainer.parentElement)?.closest('td,th'));
       const wr = wrap.current.getBoundingClientRect();
       if (!sel.isCollapsed) {
         const rc = r.getBoundingClientRect();
@@ -444,8 +483,17 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                 <button key={k} type="button" className="ed-ins" onClick={() => setDlg({ kind: k })}>{l}</button>
               ))}
               <button type="button" className="ed-ins" onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
-              <button type="button" className="ed-ins" onClick={() => insertHtml('<table><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>')}>Table</button>
+              <button type="button" className="ed-ins" onClick={() => insertHtml(NEW_TABLE)}>Table</button>
               <button type="button" className="ed-ins" onClick={() => insertHtml('<hr>')}>Divider</button>
+              {inTable && <>
+                <span className="ed-sep" aria-hidden="true" />
+                <button type="button" className="ed-ins ed-tbl" onClick={() => tableAct('addRow')}>+ Row</button>
+                <button type="button" className="ed-ins ed-tbl" onClick={() => tableAct('addCol')}>+ Column</button>
+                <button type="button" className="ed-ins ed-tbl" onClick={() => tableAct('delRow')}>− Row</button>
+                <button type="button" className="ed-ins ed-tbl" onClick={() => tableAct('delCol')}>− Column</button>
+                <button type="button" className="ed-ins ed-tbl" onClick={() => tableAct('header')}>Header row</button>
+                <button type="button" className="ed-ins ed-tbl danger" onClick={() => tableAct('delTable')}>Delete table</button>
+              </>}
               <button type="button" className="ed-ins" onClick={() => { body.current?.focus(); document.execCommand('insertUnorderedList'); commitBody(); }}>List</button>
             </div>
             <div ref={body} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={`Story text (${lang})`} lang={lang}
@@ -472,7 +520,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'poll' })}>Poll</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'file' })}>File</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
-                  <button type="button" className={tool} onClick={() => insertHtml('<table><tbody><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr></tbody></table>')}>Table</button>
+                  <button type="button" className={tool} onClick={() => insertHtml(NEW_TABLE)}>Table</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<hr>')}>Divider</button>
                   <button type="button" className={tool} onClick={() => { body.current?.focus(); document.execCommand('insertUnorderedList'); commitBody(); }}>List</button>
                 </div>

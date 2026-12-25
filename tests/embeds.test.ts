@@ -29,3 +29,16 @@ describe('parseEmbed', () => {
     expect(parseEmbed('')).toBeNull();
   });
 });
+
+import { cleanIntegrations } from '../lib/integrationFields';
+describe('integrations', () => {
+  it('accepts well-formed ids and a pasted meta tag', () => {
+    const r = cleanIntegrations({ google_verification: '<meta name="google-site-verification" content="abcDEF123456abcDEF123456abcDEF1234" />', ga4: 'g-abc123xyz9' }, true);
+    expect('value' in r && r.value.google_verification).toBe('abcDEF123456abcDEF123456abcDEF1234');
+    expect('value' in r && r.value.ga4).toBe('G-ABC123XYZ9');
+  });
+  it('refuses anything that could be code', () => {
+    expect('error' in cleanIntegrations({ ga4: 'G-1"><script>alert(1)</script>' }, true)).toBe(true);
+    expect('error' in cleanIntegrations({ meta_pixel: '12345678; drop' }, true)).toBe(true);
+  });
+});

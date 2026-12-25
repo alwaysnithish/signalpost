@@ -15,7 +15,14 @@ const securityHeaders = [
 module.exports = {
   experimental: { serverComponentsExternalPackages: ['sharp', 'pg', 'ws', 'https-proxy-agent'] },
   poweredByHeader: false,
-  async headers() { return [{ source: '/:path*', headers: securityHeaders }]; },
+  async headers() {
+    return [
+      // Every page except /embed may only be framed by this site.
+      { source: '/((?!embed/).*)', headers: securityHeaders },
+      // /embed/<media id> is made to be placed on other websites, so it may be framed anywhere.
+      { source: '/embed/:path*', headers: [...securityHeaders.filter((h) => h.key !== 'X-Frame-Options'), { key: 'Content-Security-Policy', value: 'frame-ancestors *' }] },
+    ];
+  },
   // Temporary: skips type errors that come from mismatched Node/TypeScript type packages.
   typescript: { ignoreBuildErrors: true },
 };

@@ -165,7 +165,7 @@ export default async function Studio({ searchParams }: { searchParams: { tab?: s
   } else if (tab === 'admin') {
     const log = await q<{ action: string; email: string | null; created_at: string }>(
       'select a.action, usr.email, a.created_at from audit_logs a left join users usr on usr.id = a.actor_id order by a.id desc limit 15').catch(() => []);
-    const links: [string, string][] = [['/admin/categories', 'Categories'], ['/admin/social', 'Social links'], ['/admin/moderation', 'Moderation'], ['/admin/polls', 'Polls'], ['/admin/digest', 'Digest'], ['/admin/settings', 'Settings'], ['/admin/support', 'Support cases'], ['/admin/analytics', 'Analytics'], ['/admin/watermark', 'Watermark'], ['/live', 'Live']];
+    const links: [string, string][] = [['/admin/categories', 'Categories'], ['/admin/social', 'Social links'], ['/admin/moderation', 'Moderation'], ['/admin/polls', 'Polls'], ['/admin/digest', 'Digest'], ['/admin/settings', 'Settings'], ['/admin/support', 'Support cases'], ['/admin/analytics', 'Analytics'], ['/admin/watermark', 'Watermark'], ['/admin/integrations', 'Integrations'], ['/live', 'Live']];
     body = (
       <div className="space-y-3">
         <Card title="Admin pages"><div className="flex flex-wrap gap-2">{links.map(([h, l]) => <Link key={h} href={h} className="rounded-md border border-[var(--line)] px-4 py-2 text-sm font-semibold hover:bg-[var(--sf)]">{l}</Link>)}</div></Card>

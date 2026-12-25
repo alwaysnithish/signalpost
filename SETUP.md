@@ -231,3 +231,24 @@ database as well (table `storage_blobs`, created by migration 020) and rebuilds 
 - `MEDIA_STORE=disk` switches back to disk-only storage; use it only when `MEDIA_DIR` points at a persistent volume.
 - Files uploaded before this change, on a host that wiped its disk, cannot be recovered. Upload them again.
 - Health check: set the host's health-check path to `/api/health`. It reports the database state and where uploads are stored.
+
+## Integrations (Search Console, Google Analytics and others)
+
+Admin > Integrations connects outside services from the live site, with no code change and no redeploy. Paste the Search Console HTML tag (or just its
+code), the GA4 Measurement ID (`G-…`), and optionally Bing, Tag Manager, Meta Pixel or Clarity. Every value is checked against the exact shape the service
+uses. Analytics tools wait for the reader to accept the cookie notice unless the admin turns that off; verification tags always show.
+
+## Reactions without an account
+
+Anyone can react to a post (Like, Insightful, Support, Sad, Angry). A visitor is a random id in an `rs_vid` cookie (table `guest_reactions`, migration 024).
+Views are counted without an account too. Saving and commenting still need one.
+
+## Media library
+
+Studio > Media lists every upload with a copyable link, ready-made embed code (HTML, an iframe, or a plain link) and Delete. Delete removes the file from
+the bucket (every stored version, so Backblaze keeps no hidden copy), its resized copies and the database rows. A file a post still shows is refused
+unless the admin confirms. `/embed/<media id>` is a bare page made to be framed on other websites.
+
+## After updating
+
+Run `npm run db:migrate` (migrations 020 to 024). `scripts/db.mjs` had a malformed pattern that stopped the command from running; that is fixed.

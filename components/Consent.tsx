@@ -10,6 +10,7 @@ export default function Consent() {
     try { localStorage.setItem('sp_consent', v); } catch {}
     document.cookie = `sp_consent=${v}; path=/; max-age=31536000; samesite=lax`;
     setShow(false);
+    window.dispatchEvent(new Event('sp:consent')); // lets Analytics start right away if the reader accepted
   }
   if (!show) return null;
   return (

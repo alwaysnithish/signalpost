@@ -20,7 +20,7 @@ export default function TimeAgo({ iso, className, full = false }: { iso: string;
   }, [iso]);
   return (
     <time dateTime={iso} className={className} suppressHydrationWarning title={`${stamp(iso)} IST`}>
-      {full ? <>{stamp(iso)} · <span>{timeAgo(iso, 'en')}</span></> : timeAgo(iso, 'en')}
+      {full ? <>{stamp(iso)}<span> · {timeAgo(iso, 'en')}</span></> : timeAgo(iso, 'en')}
     </time>
   );
 }

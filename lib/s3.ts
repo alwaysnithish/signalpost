@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, HeadObjectCommand, HeadBucketCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, HeadObjectCommand, HeadBucketCommand, GetObjectCommand, DeleteObjectCommand, ListObjectVersionsCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { randomBytes } from 'node:crypto';
 import { MB } from './files';
@@ -67,6 +67,47 @@ export async function readHead(key: string, bytes = 4096): Promise<Uint8Array> {
  */
 export const deleteObject = (key: string, versionId?: string) =>
   s3().send(new DeleteObjectCommand({ Bucket: Bucket(), Key: key, ...(versionId ? { VersionId: versionId } : {}) })).catch(() => {});
+
+/** Remove a file from the bucket for good: every stored version of the key, not just a hide marker. Returns false when the bucket refused. */
+export async function purgeObject(key: string): Promise<boolean> {
+  try {
+    let KeyMarker: string | undefined;
+    let VersionIdMarker: string | undefined;
+
+    do {
+      const page = await s3().send(new ListObjectVersionsCommand({
+        Bucket: Bucket(),
+        Prefix: key,
+        MaxKeys: 1000,
+        ...(KeyMarker ? { KeyMarker } : {}),
+        ...(VersionIdMarker ? { VersionIdMarker } : {}),
+      }));
+
+      const versions = [
+        ...(page.Versions ?? []),
+        ...(page.DeleteMarkers ?? []),
+      ].filter((v) => v.Key === key && v.VersionId);
+
+      for (const v of versions) {
+        await s3().send(new DeleteObjectCommand({
+          Bucket: Bucket(),
+          Key: key,
+          VersionId: v.VersionId,
+        }));
+      }
+
+      if (!page.IsTruncated) break;
+      if (!page.NextKeyMarker) return false;
+
+      KeyMarker = page.NextKeyMarker;
+      VersionIdMarker = page.NextVersionIdMarker;
+    } while (true);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Everything below keeps uploads working in the real world: server-side uploads (documents, SVG, files that skip the browser path),
