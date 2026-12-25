@@ -13,7 +13,7 @@
   --sf:#e6eef9;
   --cd:#ffffff;
   --gl:#ffffff;
-  --bl:#2563eb;
+  --bl:#0038fa;
   --b1:transparent;
   --b2:transparent;
   --ok:#0b7a4b;
@@ -24,7 +24,7 @@
   --font-display:var(--font-ui);
   color-scheme:light;
 }
-
+[data-theme="dark"] img[src="/logo-mark.svg"] { content: url('/logo-mark-dark.svg'); }
 [data-theme="dark"] {
   --bg:#070f1c;
   --tx:#e8eff9;
@@ -483,7 +483,9 @@ button[disabled] {
     scroll-behavior:auto !important;
   }
 }
-
+.logo-dark { display: none; }
+[data-theme="dark"] .logo-light { display: none; }
+[data-theme="dark"] .logo-dark { display: inline; }
 
 /* Documents and link cards inside articles. */
 .article figure.doc { border: 1px solid var(--ln); border-radius: 8px; background: var(--cd); font-family: var(--font-ui); }
@@ -504,7 +506,7 @@ button[disabled] {
 .skip-link:focus { top: .75rem; }
 
 /* ===== Shell: a full-width app frame with solid side rails, a one-line header, and a footer. ===== */
-:root { --hdr: 56px; --hdr-top: 56px; --ac: #2563eb; }
+:root { --hdr: 56px; --hdr-top: 56px; --ac: #0038fa; }
 [data-theme="dark"] { --ac: #6aa5ff; }
 html, body { overflow-x: clip; }
 .pulse { background: var(--ac); }
