@@ -24,7 +24,7 @@
   --font-display:var(--font-ui);
   color-scheme:light;
 }
-[data-theme="dark"] img[src="/logo-mark.svg"] { content: url('/logo-mark-dark.svg'); }
+
 [data-theme="dark"] {
   --bg:#070f1c;
   --tx:#e8eff9;
@@ -34,7 +34,7 @@
   --sf:rgba(150,185,235,.09);
   --cd:#0d1a2e;
   --gl:#0d1a2e;
-  --bl:#6aa5ff;
+  --bl:#5b8cff;
   --ok:#4ade80;
   --wr:#fbbf24;
   --er:#f87171;
@@ -483,9 +483,7 @@ button[disabled] {
     scroll-behavior:auto !important;
   }
 }
-.logo-dark { display: none; }
-[data-theme="dark"] .logo-light { display: none; }
-[data-theme="dark"] .logo-dark { display: inline; }
+
 
 /* Documents and link cards inside articles. */
 .article figure.doc { border: 1px solid var(--ln); border-radius: 8px; background: var(--cd); font-family: var(--font-ui); }
@@ -507,7 +505,7 @@ button[disabled] {
 
 /* ===== Shell: a full-width app frame with solid side rails, a one-line header, and a footer. ===== */
 :root { --hdr: 56px; --hdr-top: 56px; --ac: #0038fa; }
-[data-theme="dark"] { --ac: #6aa5ff; }
+[data-theme="dark"] { --ac: #5b8cff; }
 html, body { overflow-x: clip; }
 .pulse { background: var(--ac); }
 .app-header { position: sticky; top: 0; z-index: 30; height: var(--hdr); background: color-mix(in srgb, var(--cd) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--ln); transition: transform .26s ease; }
@@ -813,9 +811,9 @@ a, button { touch-action: manipulation; }
 .article figure.embed iframe[src*="instagram.com"], .article figure.embed iframe[src*="tiktok.com"], .article figure.embed iframe[src*="platform.twitter.com"] { max-width: 540px; margin-inline: auto; }
 
 /* Logo: light tile on dark pages (inverse), so it never blends into the background */
-:root { --logo-bg: #0b1e2d; --logo-fg: #ffffff; }
-[data-theme="dark"] { --logo-bg: #eef4ff; --logo-fg: #0b1e2d; }
-[data-theme="dark"] .post-head svg[role="img"], [data-theme="dark"] .app-header svg[role="img"] { box-shadow: 0 0 0 1px rgba(255,255,255,.12); border-radius: 22%; }
+/* RawSignal logo colours */
+:root { --logo-mark: #0038fa; --logo-raw: #0a0a0a; --logo-pill: #0038fa; }
+[data-theme="dark"] { --logo-mark: #5b8cff; --logo-raw: #ffffff; --logo-pill: #2f63ff; }
 
 
 /* ===== Editor: insert bar, removable blocks, poll look ===== */

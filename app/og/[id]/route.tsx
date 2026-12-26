@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { NextRequest } from 'next/server';
 import { q } from '@/lib/db';
 import { config } from '@/lib/config';
-
+import { MARK_PATH, MARK_VIEWBOX, WORD_VIEWBOX, WORD_ASPECT, WORD_RAW, WORD_PILL, WORD_LETTERS } from '@/lib/brandMark';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,10 +19,6 @@ const loadFonts = () => (fonts ??= [
   { name: 'Noto Serif Telugu', data: font('noto-serif-telugu', 'noto-serif-telugu-telugu-700-normal.woff'), weight: 700, style: 'normal' },
   { name: 'Noto Sans Telugu', data: font('noto-sans-telugu', 'noto-sans-telugu-telugu-600-normal.woff'), weight: 600, style: 'normal' },
 ]);
-
-// Same file LogoMark.tsx shows, inlined as a data URI for the image renderer.
-let logo: string | null = null;
-const loadLogo = () => (logo ??= `data:image/svg+xml;base64,${readFileSync(join(process.cwd(), 'public', 'logo-mark.svg')).toString('base64')}`);
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const lang = req.nextUrl.searchParams.get('l') === 'te' ? 'te' : 'en';
@@ -41,13 +37,16 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const host = (config.siteUrl || '').replace(/^https?:\/\//, '') || config.brand.toLowerCase();
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '60px 72px', color: '#fff', background: 'linear-gradient(135deg, #12306b 0%, #1a3c7a 55%, #0e2550 100%)', fontFamily: 'Inter, Noto Sans Telugu' }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '60px 72px', color: '#fff', background: 'linear-gradient(135deg, #0a2fd0 0%, #0038fa 55%, #0a1f9c 100%)', fontFamily: 'Inter, Noto Sans Telugu' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 64, height: 64, marginRight: 16, borderRadius: 14, background: '#fff' }}>
-              <img src={loadLogo()} width={52} height={52} alt="" />
-            </div>
-            <div style={{ display: 'flex', fontFamily: 'Newsreader', fontSize: 46, fontWeight: 700, letterSpacing: -1 }}>{config.brand}</div>
+            {/* White version of the logo on the brand-blue card */}
+            <svg width="76" height="76" viewBox={MARK_VIEWBOX} style={{ marginRight: 22 }}><path d={MARK_PATH} fill="#fff" fillRule="evenodd" /></svg>
+            <svg width={Math.round(58 * WORD_ASPECT)} height="58" viewBox={WORD_VIEWBOX}>
+              <path d={WORD_RAW} fill="#fff" fillRule="evenodd" />
+              <path d={WORD_PILL} fill="#fff" fillRule="evenodd" />
+              <path d={WORD_LETTERS} fill="#0038fa" fillRule="evenodd" />
+            </svg>
           </div>
           {r?.category ? <div style={{ display: 'flex', padding: '8px 22px', borderRadius: 999, border: '2px solid rgba(255,255,255,.55)', fontSize: 26, fontWeight: 600 }}>{r.category}</div> : null}
         </div>
