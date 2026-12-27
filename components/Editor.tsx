@@ -13,7 +13,7 @@ export type EditorInit = { cover_id?: string | null;id: string; category_id: num
 type Cat = { id: number; slug: string; name_en: string };
 type Mode = 'write' | 'html' | 'preview';
 import { parseEmbed, embedHtml, EMBED_PROVIDERS } from '@/lib/embeds';
-type Dlg = { kind: 'image' | 'video' | 'embed' | 'file' | 'link' | 'poll'; text?: string; url?: string };
+type Dlg = { kind: 'image' | 'video' | 'embed' | 'file' | 'link' | 'poll' | 'table'; text?: string; url?: string };
 
 const FORMATS: [string, string][] = [['article', 'Article'], ['short', 'Short post'], ['image', 'Photo story'], ['video', 'Video'], ['digest', 'Digest'], ['live', 'Live'], ['cricket', 'Cricket'], ['locality', 'Local'], ['poll', 'Poll']];
 const H = { 'content-type': 'application/json' };
@@ -66,7 +66,7 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
   }
   const field = 'w-full rounded-md border border-[var(--line)] px-4 py-2';
   const accept = kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif,image/svg+xml,.svg' : kind === 'video' ? 'video/mp4,video/webm' : '.pdf,.doc,.docx,.xlsx,.pptx';
-  const title = { image: 'Insert image', video: 'Insert video', embed: 'Embed from a link or embed code', file: 'Attach a document', link: '', poll: 'Add a poll' }[kind];
+  const title = { image: 'Insert image', video: 'Insert video', embed: 'Embed from a link or embed code', file: 'Attach a document', link: '', poll: 'Add a poll', table: 'Insert a table' }[kind];
   return (
     <>
       <div role="dialog" aria-modal="true" aria-label={title} className="glass fixed inset-x-3 bottom-24 z-40 mx-auto max-w-lg space-y-3 rounded-lg p-5 shadow-2xl">
@@ -102,6 +102,34 @@ function MediaDialog({ kind, onDone, onCancel }: { kind: Dlg['kind']; onDone: (h
 }
 
 // Direct link insertion: any web address, with the text the reader sees, optionally as a preview card.
+function TableDialog({ onDone, onCancel }: { onDone: (rows: number, cols: number, header: boolean) => void; onCancel: () => void }) {
+  const [rows, setRows] = useState(4);
+  const [cols, setCols] = useState(3);
+  const [header, setHeader] = useState(true);
+  const num = (v: string, max: number) => Math.min(max, Math.max(1, Math.floor(Number(v)) || 1));
+  const field = 'w-24 rounded-md border border-[var(--line)] bg-transparent px-3 py-2 text-center';
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Insert a table" className="fixed inset-0 z-50 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="glass w-full max-w-sm space-y-4 rounded-t-2xl p-5 sm:rounded-2xl">
+        <h2 className="text-lg font-bold">Insert a table</h2>
+        <div className="flex gap-4">
+          <label className="text-sm font-semibold">Rows<input type="number" min={1} max={30} value={rows} onChange={(e) => setRows(num(e.target.value, 30))} className={`${field} mt-1 block`} autoFocus /></label>
+          <label className="text-sm font-semibold">Columns<input type="number" min={1} max={10} value={cols} onChange={(e) => setCols(num(e.target.value, 10))} className={`${field} mt-1 block`} /></label>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={header} onChange={(e) => setHeader(e.target.checked)} className="h-4 w-4" />First row is a heading</label>
+        <div className="rounded-lg border border-[var(--line)] p-2" aria-hidden="true" style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 3 }}>
+          {Array.from({ length: Math.min(rows, 6) * cols }, (_, k) => <span key={k} style={{ height: 10, borderRadius: 3, background: header && k < cols ? 'var(--bl)' : 'var(--sf)' }} />)}
+        </div>
+        <p className="text-xs text-[var(--mu)]">You can add or remove rows and columns later from the Insert bar while the cursor is in the table. Tab moves to the next cell.</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-md px-4 py-2 font-semibold hover:bg-[var(--sf)]" onClick={onCancel}>Cancel</button>
+          <button type="button" className="rounded-md bg-brand px-5 py-2 font-semibold text-[var(--bg)]" onClick={() => onDone(rows, cols, header)}>Insert table</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PollDialog({ onDone, onCancel }: { onDone: (html: string) => void; onCancel: () => void }) {
   const [question, setQuestion] = useState('');
   const [opts, setOpts] = useState(['', '']);
@@ -241,7 +269,7 @@ export default function Editor({ cats, initial }: { cats: Cat[]; initial?: Edito
   const undo = () => { flushHistory(); const h = hist.current[lang]; if (h.i > 0) { h.i--; applyHtml(h.stack[h.i]); setHv((v) => v + 1); } };
   const redo = () => { flushHistory(); const h = hist.current[lang]; if (h.i < h.stack.length - 1) { h.i++; applyHtml(h.stack[h.i]); setHv((v) => v + 1); } };
   // ---- Tables: build, grow, shrink, header row, delete ----
-  const NEW_TABLE = '<table><thead><tr><th>Heading</th><th>Heading</th><th>Heading</th></tr></thead><tbody>' + '<tr><td><br></td><td><br></td><td><br></td></tr>'.repeat(3) + '</tbody></table><p><br></p>';
+  const makeTable = (rows: number, cols: number, header: boolean) => `<table>${header ? `<thead><tr>${'<th>Heading</th>'.repeat(cols)}</tr></thead>` : ''}<tbody>${`<tr>${'<td><br></td>'.repeat(cols)}</tr>`.repeat(Math.max(1, rows - (header ? 1 : 0)))}</tbody></table><p><br></p>`;
   const curCell = (): HTMLTableCellElement | null => {
     const n = window.getSelection()?.anchorNode;
     const c = (n && (n.nodeType === 1 ? (n as HTMLElement) : n.parentElement))?.closest('td,th') as HTMLTableCellElement | null;
@@ -483,7 +511,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                 <button key={k} type="button" className="ed-ins" onClick={() => setDlg({ kind: k })}>{l}</button>
               ))}
               <button type="button" className="ed-ins" onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
-              <button type="button" className="ed-ins" onClick={() => insertHtml(NEW_TABLE)}>Table</button>
+              <button type="button" className="ed-ins" onClick={() => setDlg({ kind: 'table' })}>Table</button>
               <button type="button" className="ed-ins" onClick={() => insertHtml('<hr>')}>Divider</button>
               {inTable && <>
                 <span className="ed-sep" aria-hidden="true" />
@@ -520,7 +548,7 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'poll' })}>Poll</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'file' })}>File</button>
                   <button type="button" className={tool} onClick={() => setDlg({ kind: 'link', text: '' })}>Link</button>
-                  <button type="button" className={tool} onClick={() => insertHtml(NEW_TABLE)}>Table</button>
+                  <button type="button" className={tool} onClick={() => setDlg({ kind: 'table' })}>Table</button>
                   <button type="button" className={tool} onClick={() => insertHtml('<hr>')}>Divider</button>
                   <button type="button" className={tool} onClick={() => { body.current?.focus(); document.execCommand('insertUnorderedList'); commitBody(); }}>List</button>
                 </div>
@@ -576,8 +604,9 @@ const payload = JSON.stringify({ category_id: Number(cs.category), format: cs.fo
 
       {pickImg && <ImageEditor file={pickImg.file} ratio={pickImg.target === 'og' ? 'Social 1.91:1' : '4:3'} onCancel={() => setPickImg(null)} onDone={afterEdit} />}
       {dlg && dlg.kind === 'link' && <LinkDialog initialText={dlg.text ?? ''} initialUrl={dlg.url ?? ''} onDone={insertHtml} onCancel={() => setDlg(null)} />}
+      {dlg && dlg.kind === 'table' && <TableDialog onDone={(r, c, h) => insertHtml(makeTable(r, c, h))} onCancel={() => setDlg(null)} />}
       {dlg && dlg.kind === 'poll' && <PollDialog onDone={insertHtml} onCancel={() => setDlg(null)} />}
-      {dlg && dlg.kind !== 'link' && dlg.kind !== 'poll' && <MediaDialog kind={dlg.kind} onDone={insertHtml} onCancel={() => setDlg(null)} />}
+      {dlg && dlg.kind !== 'link' && dlg.kind !== 'poll' && dlg.kind !== 'table' && <MediaDialog kind={dlg.kind} onDone={insertHtml} onCancel={() => setDlg(null)} />}
 
       {revs && (
         <section className="glass mx-auto max-w-[760px] space-y-2 rounded-lg p-5" aria-label="History">

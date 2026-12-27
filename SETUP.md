@@ -252,3 +252,16 @@ unless the admin confirms. `/embed/<media id>` is a bare page made to be framed 
 ## After updating
 
 Run `npm run db:migrate` (migrations 020 to 024). `scripts/db.mjs` had a malformed pattern that stopped the command from running; that is fixed.
+
+## Posts in the feed
+
+- Every format shows ALL of its pictures and videos. One item is shown whole (a video plays in place); two to four sit side by side in a grid; five or more show
+  four with "+N". Tapping opens a viewer with arrows, keyboard and swipe.
+- By format: quick take = the text itself; photo and video = the caption and media; poll = the question and the poll, open; article, digest, live, cricket,
+  local = headline, summary, media and "Read full article", which opens the whole post in the feed.
+- The feed loads 20 posts and fetches more as you scroll (`/api/feed`). Reaction state for the whole screen is one request (`/api/react/batch`).
+- Reactions: Like, Love, Insightful, Support, Sad, Angry (migration 025), for anyone without an account. Tap to like, hold or hover to choose; tap the
+  count to see the breakdown.
+- Share previews: a post with a picture shows that picture; a video shows its thumbnail (and a video link); a post with only text, or a poll, shows the
+  branded RawSignal card with its headline; live events show their latest picture or a Live card; every other page shows the default RawSignal image.
+- Video: phones and tablets get the custom player (tap, double-tap to skip 10 s, drag bar, mute, speed, full screen); computers get the browser's own player.

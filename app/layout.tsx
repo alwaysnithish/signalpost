@@ -9,6 +9,8 @@ import { config } from '@/lib/config';
 import { activeCategories } from '@/lib/articles';
 import { activeBreaking } from '@/lib/breaking';
 import { getSocial } from '@/lib/social';
+import type { Metadata } from 'next';
+import { twitterSite } from '@/lib/shareMeta';
 import { getIntegrations } from '@/lib/integrations';
 import Analytics from '@/components/Analytics';
 import { LeftPanel, BottomNav, ThemeToggle } from '@/components/Nav';
@@ -42,18 +44,23 @@ export const viewport = {
   ],
 };
 
-export const metadata = {
-  ...(config.siteUrl ? { metadataBase: new URL(config.siteUrl) } : {}),
-  title: { default: config.brand, template: `%s | ${config.brand}` },
-  // Lets feed readers and browsers find the RSS feeds.
-  alternates: {
-    types: {
-      'application/rss+xml': [
-        { url: '/feed.xml', title: config.brand },
-      ],
-    },
-  },
-};
+const DESCRIPTION = 'Posts, videos and live moments from Telangana and beyond.';
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await twitterSite();
+  const image = { url: '/og-default.png', width: 1200, height: 630, alt: config.brand, type: 'image/png' };
+  return {
+    ...(config.siteUrl ? { metadataBase: new URL(config.siteUrl) } : {}),
+    title: { default: config.brand, template: `%s | ${config.brand}` },
+    description: DESCRIPTION,
+    applicationName: config.brand,
+    // Pages that set their own title or picture override these; every other page still gets a full preview on WhatsApp, Facebook, X, Telegram, LinkedIn.
+    openGraph: { type: 'website', siteName: config.brand, locale: 'en_IN', description: DESCRIPTION, images: [image] },
+    twitter: { card: 'summary_large_image', ...(site ? { site } : {}), images: [image.url] },
+    robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-video-preview': -1, 'max-snippet': -1 } },
+    // Lets feed readers and browsers find the RSS feeds.
+    alternates: { types: { 'application/rss+xml': [{ url: '/feed.xml', title: config.brand }] } },
+  };
+}
 
 // Apply saved/device theme before page paint.
 const themeScript = `

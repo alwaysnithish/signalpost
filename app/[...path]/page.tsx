@@ -11,6 +11,7 @@ import { q } from '@/lib/db';
 import { sanitize } from '@/lib/sanitize';
 import { articlePath, config, formatPublicId, type Lang } from '@/lib/config';
 import { originOf } from '@/lib/site';
+import { firstVideoUrl, twitterSite } from '@/lib/shareMeta';
 import { trending } from '@/lib/articles';
 import TimeAgo from '@/components/TimeAgo';
 import LogoMark from '@/components/LogoMark';
@@ -53,7 +54,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const url = origin + path;
   const title = (a.seo_title || a.title).trim();
   const description = (a.seo_description || a.summary || plain(a.body_html)).slice(0, 200) || undefined;
-  const image = await socialImage(a, origin);
+  const [image, video, site] = await Promise.all([socialImage(a, origin), firstVideoUrl(a.body_html), twitterSite()]);
   const languages: Record<string, string> = { [a.lang]: url };
   const other = a.langs.find((l) => l !== a.lang);
   if (other && a.other_slug) languages[other] = origin + articlePath(other, a.other_slug);
@@ -63,9 +64,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title, description, url, type: 'article', locale: a.lang === 'te' ? 'te_IN' : 'en_IN', siteName: config.brand,
       publishedTime: a.published_at ?? undefined, modifiedTime: a.updated_at, section: a.category ?? undefined, tags: a.tags,
-      images: [{ url: image, width: 1200, height: 630, alt: a.title }],
+      authors: [config.brand],
+      images: [{ url: image, width: 1200, height: 630, alt: a.title, type: 'image/jpeg' }],
+      ...(video ? { videos: [{ url: video, secureUrl: video, type: 'video/mp4', width: 1280, height: 720 }] } : {}),
     },
-    twitter: { card: 'summary_large_image', title, description, images: [image] },
+    // A post with a picture or video thumbnail shows it large; a post without one shows the branded RawSignal card with its headline.
+    twitter: { card: 'summary_large_image', title, description, images: [{ url: image, alt: a.title }], ...(site ? { site } : {}) },
+    other: { 'article:author': config.brand },
     robots: a.status === 'withdrawn' ? { index: false, follow: false } : undefined,
   };
 }

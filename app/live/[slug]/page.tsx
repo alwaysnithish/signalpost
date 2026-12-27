@@ -4,12 +4,29 @@ import ShareMenu from '@/components/ShareMenu';
 import { shortCode } from '@/lib/shortcode';
 import { q } from '@/lib/db';
 import LiveFeed from '@/components/LiveFeed';
+import { originOf } from '@/lib/site';
+import { headers } from 'next/headers';
+import { twitterSite } from '@/lib/shareMeta';
+import { config } from '@/lib/config';
 
 export const dynamic = 'force-dynamic';
 type Ev = { id: string; public_id: string; title: string; sport: string; summary: string | null; status: string; started_at: string | null; ended_at: string | null; score: Record<string, unknown> | null };
 export async function generateMetadata({ params }: { params: { slug: string } }) {
-  const e = (await q<{ title: string; summary: string | null }>('select title, summary from live_events where slug = $1', [params.slug]).catch(() => []))[0];
-  return e ? { title: `Live: ${e.title}`, description: e.summary ?? undefined } : {};
+  const e = (await q<{ title: string; summary: string | null; sport: string; last: string | null; img: string | null }>(
+    `select e.title, e.summary, e.sport, (select body from live_updates u where u.event_id = e.id order by u.id desc limit 1) as last,
+            (select u.media_id::text from live_updates u where u.event_id = e.id and u.media_id is not null order by u.id desc limit 1) as img
+       from live_events e where e.slug = $1`, [params.slug]).catch(() => []))[0];
+  if (!e) return {};
+  const origin = originOf(headers());
+  const title = `Live: ${e.title}`;
+  const description = (e.summary || e.last || `Follow ${e.title} live on ${config.brand}.`).slice(0, 200);
+  const image = e.img ? `${origin}/media/${e.img}?og=1` : `${origin}/og/0?live=${encodeURIComponent(params.slug)}`;
+  const site = await twitterSite();
+  return {
+    title, description, alternates: { canonical: `${origin}/live/${params.slug}` },
+    openGraph: { title, description, type: 'website', siteName: config.brand, url: `${origin}/live/${params.slug}`, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    twitter: { card: 'summary_large_image', title, description, images: [image], ...(site ? { site } : {}) },
+  };
 }
 export default async function Page({ params }: { params: { slug: string } }) {
   if (/^\d{1,12}$/.test(params.slug)) {

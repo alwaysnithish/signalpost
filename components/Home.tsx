@@ -7,6 +7,8 @@ import { q } from '@/lib/db';
 import { config } from '@/lib/config';
 import { originOf } from '@/lib/site';
 import FeedCard from './FeedCard';
+import ReactionProvider from './ReactionState';
+import MoreFeed from './MoreFeed';
 import DigestCountdown from './DigestCountdown';
 
 const FM: [string, string][] = [
@@ -156,7 +158,12 @@ export default async function Home({
       {items === null && <p role="alert" className="glass rounded-xl p-4">{T.err}</p>}
       {items !== null && visible.length === 0 && <p className="glass rounded-xl p-4">{T.empty}</p>}
 
-      <ul className="feed">{rest.map((a) => <FeedCard key={a.lang + a.slug} a={a} />)}</ul>
+      <ReactionProvider ids={rest.map((a) => a.article_id).filter(Boolean) as string[]}>
+        <ul className="feed">
+          {rest.map((a) => <FeedCard key={a.lang + a.slug} a={a} />)}
+          {!personal && active !== 'trending' && <MoreFeed next={items && items.length >= 20 ? items[items.length - 1].published_at : null} fmt={f || undefined} />}
+        </ul>
+      </ReactionProvider>
     </div>
   );
 }

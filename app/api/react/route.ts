@@ -1,33 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
-import { cookies } from 'next/headers';
 import { q } from '@/lib/db';
 import { getUser } from '@/lib/auth';
 import { allow } from '@/lib/ratelimit';
+import { KINDS, VID, visitorId, reactionStates } from '@/lib/reactions';
 
-const KINDS = ['like', 'insightful', 'support', 'sad', 'angry'];
 const UUID = /^[0-9a-f-]{36}$/;
-const VID = 'rs_vid';
-
-// Anyone can react. A signed-in reader's reaction belongs to the account; a visitor's belongs to a random id in a cookie.
-// Saving a post needs an account.
-async function state(article: string, userId?: string, visitor?: string) {
-  const rows = await q<{ kind: string; n: number }>(
-    `select kind, sum(n)::int as n from (
-       select kind, count(*) as n from reactions where article_id = $1 group by kind
-       union all select kind, count(*) from guest_reactions where article_id = $1 group by kind) t group by kind`, [article]);
-  const counts = Object.fromEntries(KINDS.map((k) => [k, rows.find((r) => r.kind === k)?.n ?? 0]));
-  let mine: string | null = null, saved = false;
-  if (userId) {
-    mine = (await q<{ kind: string }>('select kind from reactions where user_id = $1 and article_id = $2', [userId, article]))[0]?.kind ?? null;
-    saved = (await q('select 1 from saves where user_id = $1 and article_id = $2', [userId, article])).length > 0;
-  } else if (visitor) {
-    mine = (await q<{ kind: string }>('select kind from guest_reactions where visitor = $1 and article_id = $2', [visitor, article]))[0]?.kind ?? null;
-  }
-  return { counts, mine, saved, signedIn: !!userId };
-}
-
-const visitorId = () => { const v = cookies().get(VID)?.value; return v && /^[a-f0-9]{32,64}$/.test(v) ? v : undefined; };
+const state = async (id: string, userId?: string, visitor?: string) => (await reactionStates([id], userId, visitor))[id];
 
 export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('article_id') ?? '';
@@ -39,7 +18,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const u = await getUser();
   const b = await req.json().catch(() => null);
-  if (!b || !UUID.test(b.article_id) || !(KINDS.includes(b.kind) || b.kind === 'save')) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+  if (!b || !UUID.test(b.article_id) || !((KINDS as readonly string[]).includes(b.kind) || b.kind === 'save')) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
   if (b.kind === 'save' && !u) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || '0.0.0.0';
   if (!(await allow(`react:${u?.id ?? ip}`, 60, 60))) return NextResponse.json({ error: 'Slow down a little.' }, { status: 429 });

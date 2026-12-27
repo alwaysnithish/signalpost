@@ -5,8 +5,8 @@ import LogoMark from './LogoMark';
 import { shortCode } from '@/lib/shortcode';
 import type { FeedItem } from '@/lib/articles';
 import ActionRow from './ActionRow';
-import PostMedia from './PostMedia';
-import PostBody from './PostBody';
+import PostContent from './PostContent';
+import { mediaFromTags } from '@/lib/feedMedia';
 
 const LABEL: Record<string, string> = { article: 'Article', short: 'Post', image: 'Photo', video: 'Video', digest: 'Daily digest', live: 'Live', cricket: 'Cricket', locality: 'Local', poll: 'Poll' };
 const VARIANT: Record<string, string> = {
@@ -20,7 +20,7 @@ const VARIANT: Record<string, string> = {
 export default function FeedCard({ a }: { a: FeedItem }) {
   const href = articlePath(a.lang, a.slug);
   const views = a.views ?? 0;
-  const cover = a.cover_url ?? (a.cover_id ? `/media/${a.cover_id}?w=1200` : null);
+  const media = mediaFromTags(a.media_tags, { id: a.cover_id, url: a.cover_url }, a.video_id, a.video_secs);
   const live = a.format === 'live' || a.format === 'cricket';
   const isShort = a.format === 'short';
 
@@ -46,11 +46,14 @@ export default function FeedCard({ a }: { a: FeedItem }) {
           {a.summary && <p className="post-sum">{a.summary}</p>}
         </Link>
 
-        {a.article_id && (a.has_poll
-          ? <PostBody articleId={a.article_id} lang={a.lang} autoOpen />
-          : !isShort && (a.format === 'article' || a.format === 'digest') && <PostBody articleId={a.article_id} lang={a.lang} />)}
-        {cover && <PostMedia cover={cover} videoId={a.video_id} secs={a.video_secs} title={a.title} />}
-
+        {/* What the feed shows, by format. Every format shows ALL of its pictures and videos.
+              quick take: the text itself, then media.   photo / video: the caption, then media.
+              poll: the question and the poll, open.     article, digest, live, cricket, local: headline, summary, media, and "Read full article". */}
+        {a.article_id && (
+          <PostContent articleId={a.article_id} lang={a.lang} title={a.title} media={media} autoOpen={!!a.has_poll || a.format === 'poll'}
+            expandable={!['short', 'image', 'video', 'poll'].includes(a.format) && !a.has_poll}
+            label={a.format === 'live' || a.format === 'cricket' ? 'Open the full update' : 'Read full article'} />
+        )}
         {a.article_id && (
           <ActionRow title={a.title} articleId={a.article_id} href={href} code={a.public_id ? shortCode('A', a.public_id) : undefined} reactions={a.reactions ?? 0} comments={a.comments ?? 0} views={views} />
         )}

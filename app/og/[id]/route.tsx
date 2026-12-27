@@ -23,7 +23,9 @@ const loadFonts = () => (fonts ??= [
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const lang = req.nextUrl.searchParams.get('l') === 'te' ? 'te' : 'en';
   const n = /^\d{1,12}$/.test(params.id) ? Number(params.id) : 0;
-  const r = n ? (await q<{ title: string; lang: string; category: string | null; published_at: string }>(
+  const liveSlug = req.nextUrl.searchParams.get('live');
+  const live = liveSlug ? (await q<{ title: string; sport: string; started_at: string | null; created_at: string }>('select title, sport, started_at, created_at from live_events where slug = $1', [liveSlug]).catch(() => []))[0] : null;
+  const r = live ? { title: live.title, lang: 'en', category: `Live · ${live.sport[0].toUpperCase()}${live.sport.slice(1)}`, published_at: live.started_at ?? live.created_at } : n ? (await q<{ title: string; lang: string; category: string | null; published_at: string }>(
     `select t.title, t.lang, a.published_at,
             (select case when t.lang = 'te' then c.name_te else c.name_en end from categories c where c.id = a.category_id) as category
      from articles a join article_translations t on t.article_id = a.id
