@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // @ts-ignore react-dom ships no types in this project
 import { createPortal } from 'react-dom';
 import SecurePlayer from './SecurePlayer';
+import EmbedFrame from './EmbedFrame';
 import type { Media } from '@/lib/feedMedia';
 
 // Full-screen viewer for a post's pictures and videos: arrows, keyboard, swipe, counter. Videos play with the normal player.
@@ -25,7 +26,9 @@ export default function MediaViewer({ items, start, onClose, title }: { items: M
       <button type="button" className="viewer-x" aria-label="Close" onClick={onClose}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
       {items.length > 1 && <span className="viewer-n" aria-hidden="true">{i + 1} / {items.length}</span>}
       <div className="viewer-stage" onClick={(e) => e.stopPropagation()}>
-        {m.kind === 'video'
+        {m.kind === 'embed'
+          ? <div className="viewer-video"><EmbedFrame key={m.src} m={m} autoPlay /></div>
+          : m.kind === 'video'
           ? <div className="viewer-video"><SecurePlayer key={m.src} src={m.src} poster={m.poster ?? undefined} label={title} autoPlay /></div>
           : <img key={m.src} src={m.src} alt={m.alt || title} draggable={false} />}
       </div>

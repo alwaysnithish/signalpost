@@ -265,3 +265,19 @@ Run `npm run db:migrate` (migrations 020 to 024). `scripts/db.mjs` had a malform
 - Share previews: a post with a picture shows that picture; a video shows its thumbnail (and a video link); a post with only text, or a poll, shows the
   branded RawSignal card with its headline; live events show their latest picture or a Live card; every other page shows the default RawSignal image.
 - Video: phones and tablets get the custom player (tap, double-tap to skip 10 s, drag bar, mute, speed, full screen); computers get the browser's own player.
+
+## Notifications (alerts)
+
+Each reader keeps only their last 10 alerts. Opening an alert erases it and takes you to the post; the X erases one; "Clear all" erases the lot. Alerts you
+have seen are erased automatically on a visit more than 10 minutes later. The bell badge counts alerts not yet seen. Alerts are buttons, not links, on purpose:
+links on screen are prefetched by the browser, which would erase them. The table `notified` remembers what was already announced, so erasing alerts can never
+cause the same post to be announced twice (migration 026).
+
+## Feed filters
+
+The chips filter by what a post CONTAINS, not only by its format label: Photos = photo posts and every post with a picture in it; Videos = video posts and every
+post with a video or a YouTube/Vimeo/Dailymotion/Loom/TikTok embed. Quick takes, Posts, Digest, Live, Cricket and Local filter by format. The two columns that
+make this fast (`has_image`, `has_video` on `article_translations`) are worked out by the database from the post text (migration 026).
+
+Embeds (YouTube, Vimeo, Instagram, X, Spotify, maps and the rest of the supported list) show in the feed in place of media. YouTube shows its thumbnail and loads
+the player when tapped. A quick take shows its text and its media only, with no description.

@@ -25,3 +25,14 @@ describe('mediaFromTags', () => {
     expect(mediaFromTags([...many, '<img alt="no src">'], null)).toHaveLength(10);
   });
 });
+
+describe('embeds in the feed', () => {
+  it('shows a YouTube embed as media with its thumbnail, and keeps pictures in order', () => {
+    const m = mediaFromTags(['<img src="https://x/1.webp" alt="">', '<iframe src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" title="t"></iframe>'], null);
+    expect(m.map((x) => x.kind)).toEqual(['image', 'embed']);
+    expect(m[1]).toMatchObject({ provider: 'YouTube', thumb: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' });
+  });
+  it('refuses iframes from sites that are not on the list and unsafe picture addresses', () => {
+    expect(mediaFromTags(['<iframe src="https://evil.example.com/x"></iframe>', '<img src="javascript:alert(1)">', '<img src="data:text/html,x">'], null)).toEqual([]);
+  });
+});

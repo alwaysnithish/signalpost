@@ -13,7 +13,7 @@ export type ArticleView = {
 
 export const getBySlug = cache(async (lang: Lang, slug: string): Promise<ArticleView | null> => {
   const rows = await q<ArticleView>(
-    `select a.id, a.public_id, a.status, a.published_at, a.updated_at, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, t.title, t.summary, t.body_html, t.seo_title, t.seo_description, t.og_media_id, t.lang, t.slug, t.tags,
+    `select a.id, a.public_id, a.status, a.published_at, a.updated_at, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video|iframe)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, t.title, t.summary, t.body_html, t.seo_title, t.seo_description, t.og_media_id, t.lang, t.slug, t.tags,
        (select array_agg(t2.lang) from article_translations t2 where t2.article_id = a.id and t2.status = 'published') as langs,
        (select t3.slug from article_translations t3 where t3.article_id = a.id and t3.lang <> t.lang and t3.status = 'published') as other_slug,
        (select slug from categories c where c.id = a.category_id) as category
@@ -27,22 +27,24 @@ export type FeedItem = { article_id?: string; public_id?: number | string; react
 
 
 /** One row per post. With lang = 'all' a post written in either language appears once (English wins if both exist). */
+/** Format filter. Photos = posts of the photo format AND every post that contains a picture; Videos = video posts AND every post that contains a video or a video embed. */
+const FMT_OK = (p: string) => `(${p}::text is null or (case ${p}::text when 'image' then (a.format = 'image' or t.has_image) when 'video' then (a.format = 'video' or t.has_video) else a.format = ${p}::text end))`;
 const LANG_OK = (p: string) => `(case when ${p}::text = 'all' then t.lang = (select t2.lang from article_translations t2 where t2.article_id = a.id and t2.status = 'published' order by (t2.lang = 'en') desc limit 1) else t.lang = ${p}::text end)`;
 
 const latestQuery = (lang: FeedLang, fmt?: string, before?: string | null) => q<FeedItem>(
-  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, (select count(*) from reactions r where r.article_id = a.id)::int as reactions,
+  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video|iframe)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, (select count(*) from reactions r where r.article_id = a.id)::int as reactions,
       (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
        ((select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view') + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1) / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.5) as score, t.title, t.summary, t.slug, t.lang, a.published_at,
      (select c.name_en from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
-   where ${LANG_OK('$1')} and t.status = 'published' and a.status in ('published','corrected') and ($2::text is null or a.format = $2) and ($3::timestamptz is null or a.published_at < $3::timestamptz)
+   where ${LANG_OK('$1')} and t.status = 'published' and a.status in ('published','corrected') and ${FMT_OK('$2')} and ($3::timestamptz is null or a.published_at < $3::timestamptz)
    order by a.published_at desc limit 20`, [lang, fmt ?? null, before ?? null]);
 
 /** Homepage "Latest": cached for FEED_TTL seconds, cleared the moment a post changes. */
 export const latest = cachedFeed('latest', latestQuery);
 
 export const search = (term: string, lang: FeedLang) => q<FeedItem>(
-  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
+  `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video|iframe)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, (select count(*) from reactions r where r.article_id = a.id)::int as reactions, (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments, (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
        ((select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view') + 3 * (select count(*) from reactions r where r.article_id = a.id) + 2 * (select count(*) from comments c where c.article_id = a.id and c.status = 'visible') + 1) / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.5) as score, t.title, t.summary, t.slug, t.lang, a.published_at,
      (select c.name_en from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
@@ -76,7 +78,7 @@ const RANKED = `
     ) z group by category_id
   ), mx as (select greatest(max(w), 1) as m from aff),
   scored as (
-    select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, a.category_id, a.published_at, t.title, t.summary, t.slug, t.lang,
+    select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id, (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url, (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video|iframe)[ >][^>]*>', 'g') as m limit 8) s) as media_tags, a.category_id, a.published_at, t.title, t.summary, t.slug, t.lang,
       (select count(*) from reactions r where r.article_id = a.id)::int as reactions,
       (select count(*) from comments c where c.article_id = a.id and c.status = 'visible')::int as comments,
       (select count(*) from analytics_events e where e.article_id = a.id and e.kind = 'view')::int as views,
@@ -85,7 +87,7 @@ const RANKED = `
         / power(extract(epoch from (now() - a.published_at)) / 3600 + 2, 1.35))
         * (1 + 1.5 * coalesce((select w from aff where aff.category_id = a.category_id), 0) / (select m from mx)) as base
     from article_translations t join articles a on a.id = t.article_id join eng on eng.id = a.id
-    where ${LANG_OK('$1')} and t.status = 'published' and ($3::text is null or a.format = $3)
+    where ${LANG_OK('$1')} and t.status = 'published' and ${FMT_OK('$3')}
   ), diverse as (
     select *, row_number() over (partition by category_id order by base desc) as rn from scored
   )
@@ -106,12 +108,12 @@ export const redirectedSlug = cache(async (lang: Lang, slug: string): Promise<st
 const videosQuery = (lang: FeedLang) => q<FeedItem>(
   `select a.id as article_id, a.public_id, a.format, a.cover_media_id as cover_id,
           (select m.public_url from media_assets m where m.id = a.cover_media_id) as cover_url,
-          (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video)[ >][^>]*>', 'g') as m limit 8) s) as media_tags,
+          (select v.duration_s from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_secs, (select v.id from media_assets v where v.poster_id = a.cover_media_id and v.duration_s is not null limit 1) as video_id, (t.body_html like '%data-poll-id%') as has_poll, (select jsonb_agg(m[1]) from (select * from regexp_matches(t.body_html, '<(?:img|video|iframe)[ >][^>]*>', 'g') as m limit 8) s) as media_tags,
           a.published_at, t.title, t.summary, t.slug, t.lang,
           (select c.name_en from categories c where c.id = a.category_id) as category
    from article_translations t join articles a on a.id = t.article_id
    where ${LANG_OK('$1')} and t.status = 'published' and a.status in ('published','corrected')
-     and (a.format = 'video' or exists (select 1 from media_assets v where v.poster_id = a.cover_media_id))
+     and (a.format = 'video' or t.has_video or exists (select 1 from media_assets v where v.poster_id = a.cover_media_id))
    order by a.published_at desc limit 36`, [lang]);
 /** Stories built around a video (the /videos page). Cached like the other shared feeds. */
 export const videos = cachedFeed('videos', videosQuery);

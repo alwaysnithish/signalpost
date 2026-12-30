@@ -43,7 +43,7 @@ export default function FeedCard({ a }: { a: FeedItem }) {
 
         <Link href={href} lang={a.lang} className="post-text">
           {isShort ? <p className="post-short">{a.title}</p> : <h2 className="post-title">{a.title}</h2>}
-          {a.summary && <p className="post-sum">{a.summary}</p>}
+          {a.summary && !isShort && <p className="post-sum">{a.summary}</p>}
         </Link>
 
         {/* What the feed shows, by format. Every format shows ALL of its pictures and videos.
